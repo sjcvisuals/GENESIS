@@ -1,5 +1,6 @@
 #include "scene/GnsPackage.hpp"
 
+#include "platform/Paths.hpp"
 #include "scene/SceneSerializer.hpp"
 
 #include <fstream>
@@ -141,7 +142,29 @@ SceneDocument GnsPackage::resolveScene(const std::filesystem::path& package_dir)
     if (!scene_ref.has_value() || scene_ref->empty()) {
         throw std::runtime_error("GNS package has no scene content");
     }
-    return SceneSerializer::load(package_dir / *scene_ref);
+    const std::filesystem::path requested(*scene_ref);
+    const std::filesystem::path sibling =
+        requested.is_absolute() ? requested : (package_dir / requested);
+    if (std::filesystem::exists(sibling)) {
+        return SceneSerializer::load(sibling);
+    }
+
+    const std::filesystem::path filename_only = package_dir / requested.filename();
+    if (!requested.filename().empty() && std::filesystem::exists(filename_only)) {
+        return SceneSerializer::load(filename_only);
+    }
+
+    try {
+        return SceneSerializer::load(resolveAssetPath(requested));
+    } catch (const std::exception&) {
+    }
+    try {
+        return SceneSerializer::load(resolveAssetPath(requested.filename()));
+    } catch (const std::exception&) {
+    }
+
+    throw std::runtime_error("GENESIS package scene_ref not found: " + *scene_ref +
+                             " (looked next to " + package_dir.string() + ")");
 }
 
 } // namespace genesis

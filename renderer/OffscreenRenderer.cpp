@@ -268,6 +268,8 @@ void OffscreenRenderer::createMeshPipelines() {
         GraphicsPipelineConfig additive_config = pipeline_config;
         additive_config.additive_blend = true;
         mesh_additive_pipeline_ = std::make_unique<GraphicsPipeline>(*context_, additive_config);
+    } else {
+        spdlog::error("OffscreenRenderer mesh shaders missing under {}", shader_dir.string());
     }
 
     GraphicsPipelineConfig depth_config = pipeline_config;
@@ -330,6 +332,10 @@ void OffscreenRenderer::ensureRenderPass() {
 
     vkCmdBeginRenderPass(cmd, &render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
     render_pass_active_ = true;
+}
+
+void OffscreenRenderer::clearFrame() {
+    ensureRenderPass();
 }
 
 void OffscreenRenderer::beginFrame() {

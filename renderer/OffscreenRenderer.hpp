@@ -49,6 +49,8 @@ public:
     void resize(std::uint32_t width, std::uint32_t height);
 
     void beginFrame();
+    // Begin the offscreen pass and clear the shared PIXERA target even when nothing draws.
+    void clearFrame();
     bool canDispatchCompute() const { return !render_pass_active_; }
     VkCommandBuffer currentCommandBuffer() const { return command_buffers_[current_frame_]; }
     void drawMesh(const Mesh& mesh, const MeshDrawPushConstants& draw_constants,

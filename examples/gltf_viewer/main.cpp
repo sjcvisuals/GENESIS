@@ -969,7 +969,12 @@ private:
             }
         });
         createBtn("Camera", [&] {
-            selectNode(scene.createCameraNode("Camera"));
+            std::optional<genesis::NodeId> parent = genesis::findNodeByPath(scene, "Scene");
+            const genesis::NodeId id = scene.createCameraNode("Camera", parent);
+            if (!scene.active_output_camera.has_value()) {
+                scene.setActiveOutputCamera(id);
+            }
+            selectNode(id);
             markDirty();
         });
         createBtn("Dir Light", [&] {

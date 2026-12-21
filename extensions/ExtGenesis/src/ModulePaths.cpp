@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#include <iterator>
 #endif
 
 namespace rxext::genesis_ext {
@@ -18,9 +19,9 @@ std::filesystem::path extensionModuleDirectory() {
         return {};
     }
 
-    char path[MAX_PATH]{};
-    const DWORD length = GetModuleFileNameA(module, path, MAX_PATH);
-    if (length == 0 || length == MAX_PATH) {
+    wchar_t path[32768]{};
+    const DWORD length = GetModuleFileNameW(module, path, static_cast<DWORD>(std::size(path)));
+    if (length == 0 || length >= std::size(path)) {
         return {};
     }
     return std::filesystem::path(path).parent_path();

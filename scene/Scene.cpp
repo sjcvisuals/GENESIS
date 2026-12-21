@@ -184,6 +184,19 @@ const Node* Scene::activeOutputCameraNode() const {
     return node;
 }
 
+bool Scene::ensureActiveOutputCamera() {
+    if (activeOutputCameraNode()) {
+        return true;
+    }
+    for (const Node& node : nodes) {
+        if (node.camera.has_value()) {
+            setActiveOutputCamera(node.id);
+            return activeOutputCameraNode() != nullptr;
+        }
+    }
+    return false;
+}
+
 NodeId Scene::duplicateNode(NodeId id) {
     const Node* src_root = find(id);
     if (!src_root) return 0;

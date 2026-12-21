@@ -111,7 +111,17 @@ bool OscProtocol::applySceneOscSettings(const SceneOscSettings& settings, std::s
         stopListening();
         return true;
     }
-    return startListening(out_error);
+    if (startListening(out_error)) {
+        return true;
+    }
+    // Scene files persist the editor NIC. If that address is missing on the playback PC,
+    // fall back to all interfaces so OSC failure cannot strand a linked clip.
+    if (next.bind_ip != "0.0.0.0") {
+        next.bind_ip = "0.0.0.0";
+        setSettings(next);
+        return startListening(out_error);
+    }
+    return false;
 }
 
 bool OscProtocol::startListening(std::string* out_error) {

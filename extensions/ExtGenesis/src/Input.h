@@ -66,6 +66,7 @@ private:
     std::uint64_t osc_particle_cursor_ = 0;
     std::uint64_t osc_room_person_cursor_ = 0;
     double osc_time_seconds_ = 0.0;
+    bool camera_defaults_set_ = false;
 };
 
 } // namespace rxext::genesis_ext

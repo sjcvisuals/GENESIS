@@ -31,7 +31,9 @@ The Genesis Editor is NOT required on playback machines.
 
 Scene loading
 -------------
-- Select shows via the RenderBridge parameter "Show" (show_select).
+- Select shows via the RenderBridge parameter "Scene" (show_select).
+- To confirm output, pick pixera_visibility_test: yellow cube, green sphere, blue stage.
+- default is an empty scene. Saved editor shows keep OSC bind IP/port/listening.
 - The dropdown is filled from folders next to ExtGenesis.dll:
     scenes/
     assets/scenes/

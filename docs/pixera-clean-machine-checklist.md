@@ -49,7 +49,8 @@ ExtGenesis/
 - [ ] PIXERA loads `ExtGenesis.dll` without API version error
 - [ ] Layer shows **Main** stream at expected resolution
 - [ ] **Show** dropdown lists files from `scenes/` and `assets/scenes/` next to the DLL
-- [ ] Selecting `scenes/default.gns` (or bundled default) renders a cube at the origin
+- [ ] Selecting **pixera_visibility_test** renders a bright yellow cube, green sphere, and blue stage
+- [ ] Selecting bundled `default` stays empty (no auto cube)
 - [ ] Empty / transparent background composites over clips (no solid black clear)
 - [ ] **Position** / per-actor parameters move meshes in preview and output
 - [ ] **Reload Scene** picks up editor-saved changes without restarting PIXERA

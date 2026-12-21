@@ -114,6 +114,7 @@ void GenesisSession::render(const glm::dmat4& view,
     glm::dmat4 render_projection = projection;
 
     if (use_scene_camera) {
+        scene_->scene().ensureActiveOutputCamera();
         const float aspect =
             (height_ > 0) ? static_cast<float>(width_) / static_cast<float>(height_) : 1.0f;
         if (const Node* cam_node = scene_->scene().activeOutputCameraNode();
@@ -135,6 +136,9 @@ void GenesisSession::render(const glm::dmat4& view,
         scene_->flushParticleGpuUpdates(renderer_->currentCommandBuffer());
         scene_->simulateFluids(renderer_->currentCommandBuffer(), fluid_dt);
     }
+    // Empty / culled scenes used to skip the render pass, leaving PIXERA with an uncleared target.
+    // Clear after compute so particle/fluid dispatches still run outside the render pass.
+    renderer_->clearFrame();
     perf_clock_.markUpdateEnd();
 
     draw_commands_.clear();

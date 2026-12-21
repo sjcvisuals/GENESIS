@@ -502,6 +502,11 @@ if(GENESIS_BUILD_RENDERBRIDGE_EXT AND WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_SOURCE_DIR}/deploy/Genesis.manifest.json"
             "$<TARGET_FILE_DIR:ExtGenesis>/Genesis.manifest.json"
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:ExtGenesis>/shaders/spv"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_BINARY_DIR}/shaders/spv"
+            "$<TARGET_FILE_DIR:ExtGenesis>/shaders/spv"
         COMMENT "Copying ExtGenesis assets next to DLL"
     )
 
