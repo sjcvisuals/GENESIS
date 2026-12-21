@@ -98,8 +98,12 @@ bool Input::update_settings(ValueSet settings) noexcept try {
     ensureSession();
     session_->resize(width_, height_);
     publishTargetTexture();
-    view_matrix_->set_value(defaultViewMatrix());
-    projection_matrix_->set_value(defaultProjectionMatrix(width_, height_));
+    // Apply fallback host cameras once. Later PIXERA tracking matrices must survive settings updates.
+    if (!camera_defaults_set_ && view_matrix_ && projection_matrix_) {
+        view_matrix_->set_value(defaultViewMatrix());
+        projection_matrix_->set_value(defaultProjectionMatrix(width_, height_));
+        camera_defaults_set_ = true;
+    }
     reloadSceneIfNeeded();
     return true;
 } catch (const std::exception& ex) {
@@ -158,12 +162,24 @@ void Input::applyLoadedPixeraConfig() {
     }
 
     const std::optional<::genesis::GnsPixeraConfig>& pixera = session_->pixeraConfig();
-    if (!pixera.has_value()) {
-        return;
+
+    if (use_scene_camera_) {
+        bool use_cam = pixera.has_value() && !pixera->streams.empty() &&
+                       pixera->streams.front().use_scene_camera;
+        // Older editor saves wrote use_scene_camera=false even when the scene has a Camera.
+        if (session_->sceneRuntime().scene().ensureActiveOutputCamera()) {
+            use_cam = true;
+        }
+        use_scene_camera_->set_value(use_cam);
+        host().log_info(std::format("GENESIS use_scene_camera={} (output camera {})",
+                                    use_cam ? "on" : "off",
+                                    session_->sceneRuntime().scene().activeOutputCameraNode()
+                                        ? "yes"
+                                        : "none"));
     }
 
-    if (!pixera->streams.empty() && use_scene_camera_) {
-        use_scene_camera_->set_value(pixera->streams.front().use_scene_camera);
+    if (!pixera.has_value()) {
+        return;
     }
 
     if (show_select_) {
@@ -315,6 +331,9 @@ string Input::get_property(string_view name) noexcept {
 }
 
 bool Input::update() noexcept try {
+    if (!session_) {
+        return false;
+    }
     if (reload_scene_ && reload_scene_->value()) {
         loaded_scene_resource_.clear();
         loaded_show_index_ = -1;
@@ -331,6 +350,9 @@ bool Input::update() noexcept try {
 }
 
 SyncDesc Input::before_render() noexcept {
+    if (!session_) {
+        return {};
+    }
     return {
         SyncStrategy::BinarySemaphore,
         ShareHandle{
@@ -341,6 +363,10 @@ SyncDesc Input::before_render() noexcept {
 }
 
 RenderResult Input::render() noexcept try {
+    if (!session_) {
+        host().log_error("GENESIS render skipped: session is not initialized");
+        return RenderResult::Failed;
+    }
     // Shared OSC hub: one UDP listen per process, per-stream cursor for dual-GPU.
     ::genesis::OscProtocol& osc = ::genesis::sharedOscProtocol();
     if (osc.settings().listening || osc.isListening()) {
@@ -355,14 +381,16 @@ RenderResult Input::render() noexcept try {
         session_->setShowPerfOnOutput(show_perf_debug_->value());
     }
 
+    const double timeline_time = time_ ? time_->value() : osc_time_seconds_;
     const ::genesis::HostTimingInput timing =
-        ::genesis::hostTimingFromPixeraTimeline(time_->value());
+        ::genesis::hostTimingFromPixeraTimeline(timeline_time);
     const ::genesis::GenesisFrameTime frame_time = session_->advanceProductionTime(timing);
     session_->tickFrame(frame_time);
-    session_->render(view_matrix_->value(),
-                     projection_matrix_->value(),
-                     frame_time,
-                     use_scene_camera_->value());
+    const bool use_scene_camera = use_scene_camera_ && use_scene_camera_->value();
+    const glm::dmat4 view = view_matrix_ ? view_matrix_->value() : defaultViewMatrix();
+    const glm::dmat4 projection =
+        projection_matrix_ ? projection_matrix_->value() : defaultProjectionMatrix(width_, height_);
+    session_->render(view, projection, frame_time, use_scene_camera);
     return RenderResult::Succeeded;
 } catch (const std::exception& ex) {
     host().log_error(std::format("GENESIS render failed: {}", ex.what()));
@@ -370,6 +398,9 @@ RenderResult Input::render() noexcept try {
 }
 
 SyncDesc Input::after_render() noexcept {
+    if (!session_) {
+        return {};
+    }
     return {
         SyncStrategy::BinarySemaphore,
         ShareHandle{

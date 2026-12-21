@@ -142,6 +142,7 @@ void SceneRuntime::setRoomTrackingSettings(std::optional<SceneRoomTrackingSettin
 }
 
 void SceneRuntime::saveDocument(const std::filesystem::path& path) {
+    scene_.ensureActiveOutputCamera();
     SceneDocument document = buildSceneDocument();
     const std::string ext = path.extension().string();
     if (ext == ".gns" || ext == ".GNS" || ext == ".genesis" || ext == ".GENESIS") {
@@ -149,7 +150,10 @@ void SceneRuntime::saveDocument(const std::filesystem::path& path) {
         package.version = 1;
         package.name = path.stem().string();
         package.scene = std::move(document);
-        package.pixera.streams.push_back(GnsStreamDesc{});
+        GnsStreamDesc stream{};
+        // Authored Game View cameras must drive PIXERA; host matrices rarely frame the scene.
+        stream.use_scene_camera = scene_.ensureActiveOutputCamera();
+        package.pixera.streams.push_back(stream);
         // Best-effort bindings from common demo/editor names.
         for (const Node& node : scene_.nodes) {
             if (node.mesh_resource.has_value() && package.pixera.bindings.target_node.empty()) {
@@ -802,6 +806,8 @@ void SceneRuntime::finishDocumentLoad(const SceneDocument& document) {
     } else {
         scene_.active_output_camera.reset();
     }
+    // Saved editor scenes may contain a Camera actor without active_output_camera.
+    scene_.ensureActiveOutputCamera();
 
     animation_clips_ = document.animations;
     for (AnimationClip& clip : animation_clips_) {

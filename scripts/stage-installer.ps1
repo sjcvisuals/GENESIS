@@ -159,6 +159,10 @@ Copy-Shaders -DestinationRoot $pixeraStage
 Copy-Item -Path (Join-Path $RepoRoot "deploy\Genesis.manifest.json") -Destination $pixeraStage -Force
 Copy-Item -Path (Join-Path $RepoRoot "deploy\README-pixera.txt") -Destination (Join-Path $pixeraStage "README.txt") -Force
 Copy-FilteredTree -Source $scenesSource -Destination (Join-Path $pixeraStage "Scenes")
+Copy-FilteredTree -Source $scenesSource -Destination (Join-Path $pixeraStage "assets\scenes")
+# Full asset tree so saved scenes can resolve textures, models, and sibling scene_ref files.
+Copy-FilteredTree -Source $assetsSource -Destination (Join-Path $pixeraStage "assets")
+Copy-FilteredTree -Source $assetsSource -Destination (Join-Path $pixeraStage "Assets")
 if (Test-Path $testAssetsSource) {
     Copy-FilteredTree -Source $testAssetsSource -Destination (Join-Path $pixeraStage "Assets\test")
 }

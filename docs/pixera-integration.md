@@ -23,7 +23,7 @@ The generic extension slot in PIXERA is **not** where you import a `.gns` / `.ge
    ```
    Keep **`scenes/`** and **`assets/`** next to that DLL. Drop project shows into `scenes/`.
 3. Set device **adapter LUID** (hex) to the GPU PIXERA shares with GENESIS.
-4. On the layer, pick **Scene** from the dropdown (packaged `.gns` / `.genesis` under `scenes/` and `assets/scenes/`).
+4. On the layer, pick **Scene** from the dropdown (packaged `.gns` / `.genesis` under `scenes/` and `assets/scenes/`). To confirm rendering, choose **pixera_visibility_test**.
 5. Author actors/lights in the GENESIS editor and save the packaged show — the clip does **not** dump every transform into PIXERA (expose-from-Genesis is deferred). Protocol **OSC bind IP + port** (and listening) plus **Room Tracking** (people / TUIO / wall-ray) are stored in the scene file and restored when ExtGenesis loads the show.
 
 You do **not** need to copy anything into `<PIXERA>/Program Files/.../data/rxExt/` for the generic extension workflow. PIXERA loads the DLL from wherever you browse.
@@ -112,6 +112,15 @@ When a `.gns` loads, ExtGenesis applies the embedded PIXERA bindings automatical
 
 **Workflow:** save a `.genesis` or `.gns` from the GENESIS editor into the extension’s **`scenes/`** folder (next to `ExtGenesis.dll`), then pick it from the layer **Scene** dropdown. Bundled packaged shows under `assets/scenes/` are scanned too.
 
+### Confirm rendering (Pixera Visibility Test)
+
+1. Keep `scenes/` and `assets/` next to `ExtGenesis.dll` (installer layout also uses `Scenes/`).
+2. In the GENESIS layer, open **Scene** and choose **pixera_visibility_test** (friendly label from the file stem).
+3. Leave **Use Scene Camera** on. The show draws a large yellow cube, a green sphere, and a blue stage — obvious on a dark PIXERA output.
+4. Logs should include `GENESIS loaded show` and `GENESIS use_scene_camera=on`.
+
+Saved editor scenes store the Protocol OSC bind IP, port, and listening flag. Playback restores that endpoint; if the saved NIC is missing, GENESIS falls back to `0.0.0.0` and keeps rendering.
+
 ## Scene resources (per show)
 
 ExtGenesis scans these folders next to the DLL and fills **`show_select`**:
@@ -126,7 +135,8 @@ Dropdown lists packaged shows only: `.genesis`, `.gns`. Authoring `.scene.json` 
 | Dropdown / resolve value | Result |
 |--------|--------|
 | `scenes/MyShow.genesis` | Load from `scenes/` beside the DLL |
-| `assets/scenes/default.gns` | Bundled default package |
+| `assets/scenes/default.gns` | Bundled empty default package (editor launch scene) |
+| `assets/scenes/pixera_visibility_test.gns` | Bright cube + stage for confirming PIXERA output |
 | `default`, `demo`, or `builtin` | Built-in cube + directional light (no package metadata) |
 
 When **Scene** changes, the show reloads on the next frame. Toggle **`reload_scene`** after saving in the editor (and copying into `scenes/`) to force a refresh without restarting the stream.
@@ -217,7 +227,7 @@ PIXERA compositor (sampler output)
 ## Troubleshooting
 
 - **Nothing in preview**: Preview and output use the same extension render path; both need a valid **adapter LUID** (PIXERA usually injects this per engine). Ensure layer opacity is up and **Scene** points at a valid packaged show. Check PIXERA logs for `GENESIS` messages.
-- **Black output**: Confirm adapter LUID matches the GPU PIXERA uses for shared textures.
+- **Black output**: Confirm adapter LUID matches the GPU PIXERA uses for shared textures. Then pick **Pixera Visibility Test** (`pixera_visibility_test`) from **Scene**. You should see a bright yellow cube, green sphere, and blue stage. `default` is an empty scene by design.
 - **Scene not found**: Put the `.genesis` / `.gns` under `scenes/` (or `assets/scenes/`) next to `ExtGenesis.dll`, then pick it from **Scene**. If using `scene_ref`, keep the referenced scene next to the package file. Authoring `.scene.json` alone is not listed in the dropdown.
-- **Wrong camera**: Enable `use_scene_camera` for scene-authored cameras, or drive `view_matrix` / `projection_matrix` from PIXERA tracking.
+- **Wrong camera**: Packaged shows with a Camera actor use that camera on load. Uncheck **Use Scene Camera** only when PIXERA tracking should drive the view.
 - **Missing actor params in PIXERA**: Expected for now — author in GENESIS and reload the packaged show. Expose-from-Genesis comes later.

@@ -181,6 +181,10 @@ void ExternalRenderTarget::recreate(std::uint32_t width, std::uint32_t height) {
     if (width == 0 || height == 0) {
         return;
     }
+    // Recreating exportable memory invalidates the Win32/FD handle PIXERA already imported.
+    if (width == extent_.width && height == extent_.height && color_image_ != VK_NULL_HANDLE) {
+        return;
+    }
     vkDeviceWaitIdle(context_.device());
     destroyFramebuffer();
     destroyImages();

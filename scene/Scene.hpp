@@ -88,6 +88,8 @@ struct Scene {
                                  FluidVolume fluid = makeDefaultFluidVolume());
     void setActiveOutputCamera(std::optional<NodeId> node_id);
     const Node* activeOutputCameraNode() const;
+    // If no output camera is set, pick the first camera node (editor Add Camera often omits this).
+    bool ensureActiveOutputCamera();
     NodeId duplicateNode(NodeId id);
     // Deep-copy a particle emitter as a sibling under the same System.
     // New unique name uses stem_N (e.g. Emitter → Emitter_2). Returns 0 on failure.

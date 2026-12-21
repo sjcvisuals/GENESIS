@@ -120,6 +120,8 @@ void setRuntimeAssetRoots(const std::filesystem::path& module_dir) {
         module_dir / "assets",
         module_dir / "Scenes",
         module_dir / "scenes",
+        module_dir / "Assets" / "scenes",
+        module_dir / "assets" / "scenes",
     };
     setAssetSearchRoots(roots);
 }
@@ -159,6 +161,7 @@ std::optional<RuntimeSceneResource> resolveRuntimeSceneResource(
             module_dir / "scenes" / resource,
             module_dir / "assets" / "scenes" / resource,
             module_dir / "Assets" / "Scenes" / resource,
+            module_dir / "Assets" / "scenes" / resource,
             module_dir / "assets" / resource,
             module_dir / "Assets" / resource,
             module_dir / resource,
@@ -193,6 +196,7 @@ std::vector<std::string> scanRuntimeShowResources(const std::filesystem::path& m
     scanShowDirectory(module_dir / "Scenes", module_dir, shows);
     scanShowDirectory(module_dir / "assets" / "scenes", module_dir, shows);
     scanShowDirectory(module_dir / "Assets" / "Scenes", module_dir, shows);
+    scanShowDirectory(module_dir / "Assets" / "scenes", module_dir, shows);
 
     if (shows.empty()) {
         shows.push_back("default");
