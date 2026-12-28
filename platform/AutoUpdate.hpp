@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <string>
 
 namespace genesis {
@@ -35,14 +36,21 @@ public:
     const std::string& appcastUrl() const { return config_.appcast_url; }
     const std::string& versionString() const;
 
-    // ImGui fallback / demo panel (non-Windows or GENESIS_UPDATE_UI_DEMO=1).
-    void drawDemoUi(bool* open);
+    // In-app "Software Update" panel. With WinSparkle it only shows "Checking…" and
+    // clears *open once the check ends (WinSparkle's own dialog reports the result).
+    // Other builds get a simulated check → download → install demo.
+    void drawUi(bool* open);
 
 private:
     AutoUpdate() = default;
+    void registerCheckCallbacks();
+    void finishCheck(const char* outcome);
+
     AutoUpdateConfig config_{};
     bool available_ = false;
     bool initialized_ = false;
+    // Cleared from WinSparkle's worker/UI threads, read by the ImGui thread.
+    std::atomic<bool> checking_{false};
     bool demo_open_ = false;
     int demo_phase_ = 0; // 0 idle, 1 checking, 2 found, 3 downloading, 4 ready
     float demo_progress_ = 0.0f;

@@ -490,7 +490,7 @@ protected:
             }
         }
         if (show_debug_window_) drawDebugWindow();
-        genesis::AutoUpdate::instance().drawDemoUi(&show_update_ui_);
+        genesis::AutoUpdate::instance().drawUi(&show_update_ui_);
         if (show_about_) {
             ImGui::SetNextWindowSize(ImVec2(420.0f, 0.0f), ImGuiCond_FirstUseEver);
             ImGui::SetNextWindowPos(ImVec2(220.0f, 120.0f), ImGuiCond_FirstUseEver);

@@ -21,10 +21,10 @@ Bump the CMake `VERSION` when cutting a release; packaging picks it up. WinSpark
 | Action | Behavior |
 |--------|----------|
 | Startup | WinSparkle automatic check (interval default 24h) |
-| **Help → Check for Updates…** | `win_sparkle_check_update_with_ui()` — progress / notes / install |
+| **Help → Check for Updates…** | `win_sparkle_check_update_with_ui()` — progress / notes / install. GENESIS's own "Checking…" panel closes as soon as the check ends (up to date, update found, error, or cancelled); WinSparkle's dialog shows the result |
 | **Help → About GENESIS** | Version + feed URL |
 
-On non-Windows (or `GENESIS_UPDATE_UI_DEMO=1`), the same menu opens an ImGui **Software Update** panel that mimics check → download → install for demos.
+On builds without WinSparkle (e.g. Linux), the same menu opens an ImGui **Software Update** panel that mimics check → download → install for demos.
 
 ## Default update feed (GitHub Releases)
 
@@ -154,6 +154,7 @@ Editor payload includes `WinSparkle.dll` next to `genesis_gltf_viewer.exe` when 
 | `scripts/publish-appcast.ps1` / `.sh` | Write `appcast.xml` (GitHub enclosure URLs; optional DSA) |
 | `scripts/publish-github-update.ps1` / `.sh` | Create/upload GitHub Release with Setup + appcast |
 | `scripts/serve-local-update-feed.ps1` | Local HTTP feed for private-repo lab tests |
+| `scripts/test-update-check.ps1` | Runs `genesis_update_check_smoke` against local feeds for each check outcome (also in CI) |
 
 ## CI
 

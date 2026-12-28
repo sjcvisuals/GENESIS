@@ -416,6 +416,17 @@ if(GENESIS_BUILD_EXAMPLES)
     target_include_directories(genesis_line_trace_smoke PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(genesis_line_trace_smoke PRIVATE glm::glm)
 
+    # Real WinSparkle check outcomes vs. the in-app panel (scripts/test-update-check.ps1).
+    if(GENESIS_HAS_WINSPARKLE)
+        add_executable(genesis_update_check_smoke examples/update_check_smoke/main.cpp)
+        target_link_libraries(genesis_update_check_smoke PRIVATE genesis_platform)
+        add_custom_command(TARGET genesis_update_check_smoke POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${GENESIS_WINSPARKLE_DLL}"
+                "$<TARGET_FILE_DIR:genesis_update_check_smoke>/WinSparkle.dll"
+            COMMENT "Copying WinSparkle.dll next to genesis_update_check_smoke")
+    endif()
+
     add_executable(genesis_multiview_player examples/multiview_player/main.cpp)
     target_link_libraries(genesis_multiview_player PRIVATE genesis_engine)
     add_dependencies(genesis_multiview_player genesis_shaders)
