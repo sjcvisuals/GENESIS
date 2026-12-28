@@ -19,6 +19,7 @@ SET_STREAM_INPUTS = function(stream)
   -- Notch-like clip: pick a packaged scene via show_select (Scene dropdown).
   -- Per-actor Position / expose-from-Genesis is deferred.
   -- stream.show_select = 0
+  -- stream.scene_path = "D:/Shows/MyShow.genesis" -- overrides show_select
 end
 
 dofile('data/scripts/extension_in.lua')

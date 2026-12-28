@@ -7,7 +7,7 @@ GENESIS integrates with PIXERA the same way **Notch Blocks** and **TouchDesigner
 | **Renderer** (`ExtGenesis.dll`) | RenderBridge plugin — what PIXERA's **generic extension** file picker loads | Pick the `.dll` once per layer/device setup |
 | **Show** (`.gns`) | Scene + PIXERA bindings — what you author per project | Per show, like a Notch `.dfx` or TouchDesigner `.tox` |
 
-The generic extension slot in PIXERA is **not** where you import a `.gns` / `.genesis`. It loads `ExtGenesis.dll` (must export `rxext_open` / `rxext_close`). Packaged shows (`.gns` / `.genesis`) are discovered from folders **next to the DLL** and chosen with the layer **Scene** dropdown (Notch-like: launch + scene pick; expose-from-Genesis comes later).
+The generic extension slot in PIXERA is **not** where you import a `.gns` / `.genesis`. It loads `ExtGenesis.dll` (must export `rxext_open` / `rxext_close`). Packaged shows (`.gns` / `.genesis`) are discovered from folders **next to the DLL** and chosen with the layer **Scene** dropdown, or loaded from any folder with **Scene Path** (Notch-like: launch + scene pick; expose-from-Genesis comes later).
 
 ### Editor vs Player / PIXERA outputs
 
@@ -23,7 +23,7 @@ The generic extension slot in PIXERA is **not** where you import a `.gns` / `.ge
    ```
    Keep **`scenes/`** and **`assets/`** next to that DLL. Drop project shows into `scenes/`.
 3. Set device **adapter LUID** (hex) to the GPU PIXERA shares with GENESIS.
-4. On the layer, pick **Scene** from the dropdown (packaged `.gns` / `.genesis` under `scenes/` and `assets/scenes/`). To confirm rendering, choose **pixera_visibility_test**.
+4. On the layer, pick **Scene** from the dropdown (packaged `.gns` / `.genesis` under `scenes/` and `assets/scenes/`). To confirm rendering, choose **pixera_visibility_test**. For a scene stored anywhere else, put its full path in **Scene Path**.
 5. Author actors/lights in the GENESIS editor and save the packaged show — the clip does **not** dump every transform into PIXERA (expose-from-Genesis is deferred). Protocol **OSC bind IP + port** (and listening) plus **Room Tracking** (people / TUIO / wall-ray) are stored in the scene file and restored when ExtGenesis loads the show.
 
 You do **not** need to copy anything into `<PIXERA>/Program Files/.../data/rxExt/` for the generic extension workflow. PIXERA loads the DLL from wherever you browse.
@@ -43,7 +43,7 @@ MyGenesis/                    ← PIXERA often remembers this folder, not just t
 
 Recommended: copy `out\ExtGenesis\` (DLL + `scenes\` + `assets\`) into your **PIXERA project folder** or a fixed install path, then import **that** `ExtGenesis.dll`. Avoid pointing at paths inside the GENESIS git repo unless that repo will stay put on the show machine.
 
-After importing the DLL resource, drag it to the timeline. PIXERA should offer a **Main** stream (1920×1080). Pick a show from the **Show** dropdown — entries come from `scenes/` and `assets/scenes/` beside the DLL.
+After importing the DLL resource, drag it to the timeline. PIXERA should offer a **Main** stream (1920×1080). Pick a show from the **Scene** dropdown — entries come from `scenes/` and `assets/scenes/` beside the DLL — or set **Scene Path**.
 
 ### API version
 
@@ -108,7 +108,7 @@ Example (`assets/scenes/default.gns`):
 }
 ```
 
-When a `.gns` loads, ExtGenesis applies the embedded PIXERA bindings automatically (node paths, default camera mode, then syncs transform/color from the scene).
+When a `.gns` loads, ExtGenesis reads the embedded PIXERA metadata. The package's `use_scene_camera` is not applied: the clip's **Use Scene Camera** parameter decides, and it defaults to on.
 
 **Workflow:** save a `.genesis` or `.gns` from the GENESIS editor into the extension’s **`scenes/`** folder (next to `ExtGenesis.dll`), then pick it from the layer **Scene** dropdown. Bundled packaged shows under `assets/scenes/` are scanned too.
 
@@ -129,6 +129,16 @@ ExtGenesis scans these folders next to the DLL and fills **`show_select`**:
 |--------|------|
 | `scenes/` | Project shows you drop next to the DLL (preferred) |
 | `assets/scenes/` | Bundled defaults shipped with the module |
+
+It then appends the scenes of the GENESIS install on that machine (`Editor`, `Player`, `PixeraExtension`), so a DLL copied without its folders still lists the packaged scenes. The same package found in several folders is listed once; the copy nearest the DLL wins. If the installed version matches the DLL, its shaders and assets are used as a fallback too.
+
+### Scene Path
+
+`scene_path` loads one scene file directly and overrides the dropdown while it is set. Use a full path (`D:\Shows\MyShow.genesis`, `\\server\shows\MyShow.genesis`); quotes from Explorer's *Copy as path* are stripped, and relative paths resolve beside the DLL. `.genesis`, `.gns`, `.scene.json`, `.gltf` and `.glb` work. Clear the field to return to the dropdown.
+
+If the file is missing or invalid, the current scene stays on output and PIXERA logs `GENESIS failed to load scene`. It is not retried until the path changes or **Reload Scene** is toggled. The path must exist on every playback machine, and textures or a `scene_ref` file must sit next to the scene.
+
+This is a text field because RenderBridge 1.2 has no file-picker parameter: `ParameterType` offers `String` and there is no file or path `purpose`.
 
 Dropdown lists packaged shows only: `.genesis`, `.gns`. Authoring `.scene.json` / glTF still resolve if selected by resource string, but are not listed in the clip UI.
 
@@ -164,7 +174,8 @@ Mesh actors and lights are **authored in the show file** (`.gns` / `.scene.json`
 | Parameter | Effect |
 |-----------|--------|
 | `show_select` | Dropdown of packaged shows (`.gns` / `.genesis`) in `scenes/` and `assets/scenes/` |
-| `use_scene_camera` | Use the scene output camera instead of view/proj matrices |
+| `scene_path` | Full path to a scene file; overrides `show_select` when set |
+| `use_scene_camera` | Use the scene output camera instead of view/proj matrices (default on) |
 | `reload_scene` | Force reload after editor save (clears on next frame) |
 
 Global stream parameters:
@@ -229,5 +240,6 @@ PIXERA compositor (sampler output)
 - **Nothing in preview**: Preview and output use the same extension render path; both need a valid **adapter LUID** (PIXERA usually injects this per engine). Ensure layer opacity is up and **Scene** points at a valid packaged show. Check PIXERA logs for `GENESIS` messages.
 - **Black output**: Confirm adapter LUID matches the GPU PIXERA uses for shared textures. Then pick **Pixera Visibility Test** (`pixera_visibility_test`) from **Scene**. You should see a bright yellow cube, green sphere, and blue stage. `default` is an empty scene by design.
 - **Scene not found**: Put the `.genesis` / `.gns` under `scenes/` (or `assets/scenes/`) next to `ExtGenesis.dll`, then pick it from **Scene**. If using `scene_ref`, keep the referenced scene next to the package file. Authoring `.scene.json` alone is not listed in the dropdown.
-- **Wrong camera**: Packaged shows with a Camera actor use that camera on load. Uncheck **Use Scene Camera** only when PIXERA tracking should drive the view.
+- **Scene missing from the dropdown**: PIXERA is probably running another copy of the DLL. Check the log line `initializing GENESIS stream … (v… from <folder>, N scenes)` against the copy you updated: Setup only updates `<PIXERA>\data\rxExt\ExtGenesis`. Re-import that DLL, or set **Scene Path**.
+- **Wrong camera**: **Use Scene Camera** is on by default and uses the scene's Camera actor. Clips created before it defaulted on may still have it stored as off. Uncheck **Use Scene Camera** only when PIXERA tracking should drive the view.
 - **Missing actor params in PIXERA**: Expected for now — author in GENESIS and reload the packaged show. Expose-from-Genesis comes later.

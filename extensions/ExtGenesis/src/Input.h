@@ -5,6 +5,7 @@
 #include "ResourceLoader.h"
 #include "rxext_client.h"
 
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -43,6 +44,9 @@ private:
     void applyLoadedSceneRoomTracking();
     void reloadSceneIfNeeded();
     std::string selectedShowPath() const;
+    // Scene Path when set, otherwise the Scene dropdown entry.
+    std::string requestedScene() const;
+    std::vector<std::string> scanShows() const;
 
     std::uint64_t adapter_luid_ = 0;
     std::uint64_t session_adapter_luid_ = 0;
@@ -52,14 +56,18 @@ private:
     ParameterMatrix4* view_matrix_ = nullptr;
     ParameterMatrix4* projection_matrix_ = nullptr;
     ParameterInt* show_select_ = nullptr;
+    ParameterString* scene_path_ = nullptr;
     ParameterBool* use_scene_camera_ = nullptr;
     ParameterBool* reload_scene_ = nullptr;
     ParameterBool* show_perf_debug_ = nullptr;
     ActorBindings actor_bindings_;
     std::filesystem::path module_dir_;
+    std::vector<std::filesystem::path> installed_scene_dirs_;
+    std::chrono::steady_clock::time_point next_show_scan_{};
     std::vector<std::string> show_paths_;
     std::string loaded_scene_resource_;
-    std::int32_t loaded_show_index_ = -1;
+    // Last scene that failed; not retried until the request changes or Reload Scene is used.
+    std::string failed_scene_resource_;
     std::unique_ptr<::genesis::GenesisSession> session_;
     std::uint32_t width_ = 1920;
     std::uint32_t height_ = 1080;

@@ -7,6 +7,13 @@
 #include <vector>
 #include <optional>
 
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace genesis {
 
 namespace {
@@ -63,6 +70,24 @@ std::filesystem::path resolveAssetPath(const std::filesystem::path& path) {
 
     throw std::runtime_error("Asset not found: " + path.string() +
                              " (cwd=" + std::filesystem::current_path().string() + ")");
+}
+
+std::filesystem::path pathFromUtf8(std::string_view text) {
+#if defined(_WIN32)
+    // Command-line tools pass ANSI argv through the same code; keep accepting that.
+    if (!text.empty() &&
+        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                            static_cast<int>(text.size()), nullptr, 0) == 0) {
+        return std::filesystem::path(std::string(text));
+    }
+#endif
+    return std::filesystem::path(
+        std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
+}
+
+std::string pathToUtf8(const std::filesystem::path& path) {
+    const std::u8string text = path.generic_u8string();
+    return std::string(reinterpret_cast<const char*>(text.data()), text.size());
 }
 
 std::filesystem::path resolveShaderDirectory() {

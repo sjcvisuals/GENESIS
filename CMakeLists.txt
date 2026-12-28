@@ -403,6 +403,10 @@ if(GENESIS_BUILD_EXAMPLES)
     target_include_directories(genesis_visibility_smoke PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(genesis_visibility_smoke PRIVATE genesis_engine_runtime)
 
+    # ExtGenesis Scene dropdown scan + manual Scene Path (no Vulkan device).
+    add_executable(genesis_scene_path_smoke examples/scene_path_smoke/main.cpp)
+    target_link_libraries(genesis_scene_path_smoke PRIVATE genesis_runtime)
+
     # CPU ParticleWorld determinism + sprite batch smoke (links engine runtime).
     add_executable(genesis_particle_world_smoke examples/particle_smoke/world_main.cpp)
     target_link_libraries(genesis_particle_world_smoke PRIVATE genesis_engine_runtime)

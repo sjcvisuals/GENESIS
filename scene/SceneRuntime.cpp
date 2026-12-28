@@ -107,13 +107,13 @@ void SceneRuntime::loadDocumentData(const SceneDocument& document,
 
 void SceneRuntime::loadDocumentFile(const std::filesystem::path& absolute_path) {
     loadDocumentData(SceneSerializer::load(absolute_path), absolute_path.parent_path());
-    document_path_ = absolute_path.string();
+    document_path_ = pathToUtf8(absolute_path);
 }
 
 void SceneRuntime::loadGnsFile(const std::filesystem::path& absolute_path) {
     const GnsPackage package = GnsPackage::load(absolute_path);
     loadDocumentData(package.resolveScene(absolute_path.parent_path()), absolute_path.parent_path());
-    document_path_ = absolute_path.string();
+    document_path_ = pathToUtf8(absolute_path);
 }
 
 SceneDocument SceneRuntime::buildSceneDocument() const {

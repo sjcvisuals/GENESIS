@@ -37,6 +37,13 @@ Scene loading
 - The dropdown is filled from folders next to ExtGenesis.dll:
     scenes/
     assets/scenes/
-- Paths are resolved relative to the extension DLL directory.
+  then from the scenes of the GENESIS version installed on this machine.
+- To load a scene from anywhere, put its full path in "Scene Path", for example
+    D:\Shows\MyShow.genesis
+  Quotes from Explorer's "Copy as path" are fine. Scene Path overrides the dropdown;
+  clear it to use the dropdown again. Every playback machine needs that path.
+- "Use Scene Camera" is on by default. Turn it off only when PIXERA drives the camera.
+- PIXERA logs the version and folder of the loaded DLL plus every scene it found.
+  If the dropdown looks out of date, check there that PIXERA loaded the DLL you updated.
 
 See docs/pixera-integration.md and docs/pixera-clean-machine-checklist.md.

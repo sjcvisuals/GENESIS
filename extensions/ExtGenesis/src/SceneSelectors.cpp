@@ -1,5 +1,6 @@
 #include "SceneSelectors.h"
 
+#include "runtime/RuntimePaths.hpp"
 #include "scene/ScenePath.hpp"
 
 #include <algorithm>
@@ -7,14 +8,6 @@
 namespace rxext::genesis_ext {
 
 namespace {
-
-std::string friendlyShowLabel(const std::string& resource_path) {
-    if (resource_path == "demo" || resource_path == "default" || resource_path == "builtin") {
-        return "Built-in Demo";
-    }
-    const std::filesystem::path path(resource_path);
-    return path.stem().string();
-}
 
 std::string friendlyNodeLabel(const std::string& node_path) {
     const std::size_t slash = node_path.find_last_of('/');
@@ -71,12 +64,7 @@ void setShowEnumOptions(ParameterInt* parameter, const std::vector<std::string>&
         return;
     }
 
-    std::vector<std::string> labels;
-    labels.reserve(show_paths.size());
-    for (const std::string& path : show_paths) {
-        labels.push_back(friendlyShowLabel(path));
-    }
-
+    std::vector<std::string> labels = ::genesis::runtimeShowLabels(show_paths);
     const std::int32_t clamped =
         std::clamp(selected_index, std::int32_t{0}, static_cast<std::int32_t>(show_paths.size() - 1));
     parameter->set_property<std::vector<std::string>>(PropertyNames::enum_names, std::move(labels));

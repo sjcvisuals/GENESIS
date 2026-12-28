@@ -59,26 +59,26 @@ json streamToJson(const GnsStreamDesc& stream) {
 GnsPackage GnsPackage::load(const std::filesystem::path& path) {
     std::ifstream in(path);
     if (!in) {
-        throw std::runtime_error("Failed to open GNS package: " + path.string());
+        throw std::runtime_error("Failed to open GNS package: " + pathToUtf8(path));
     }
 
     const json root = json::parse(in);
     const std::string format = root.value("format", std::string{});
     // .genesis is the editor-facing package name; .gns remains the PIXERA show format.
     if (format != "gns" && format != "genesis") {
-        throw std::runtime_error("GENESIS package missing or invalid format field: " + path.string());
+        throw std::runtime_error("GENESIS package missing or invalid format field: " + pathToUtf8(path));
     }
 
     GnsPackage package{};
     package.version = root.value("version", 1);
-    package.name = root.value("name", path.stem().string());
+    package.name = root.value("name", pathToUtf8(path.stem()));
 
     if (root.contains("scene_ref") && !root["scene_ref"].is_null()) {
         package.scene_ref = root["scene_ref"].get<std::string>();
     } else if (root.contains("scene") && root["scene"].is_object()) {
         package.scene = SceneSerializer::loadFromJson(root["scene"]);
     } else {
-        throw std::runtime_error("GENESIS package must contain scene or scene_ref: " + path.string());
+        throw std::runtime_error("GENESIS package must contain scene or scene_ref: " + pathToUtf8(path));
     }
 
     if (root.contains("pixera") && root["pixera"].is_object()) {
@@ -97,7 +97,7 @@ GnsPackage GnsPackage::load(const std::filesystem::path& path) {
         package.pixera.streams.push_back(GnsStreamDesc{});
     }
 
-    spdlog::info("Loaded GENESIS package: {} ({})", path.string(), package.name);
+    spdlog::info("Loaded GENESIS package: {} ({})", pathToUtf8(path), package.name);
     return package;
 }
 
@@ -164,7 +164,7 @@ SceneDocument GnsPackage::resolveScene(const std::filesystem::path& package_dir)
     }
 
     throw std::runtime_error("GENESIS package scene_ref not found: " + *scene_ref +
-                             " (looked next to " + package_dir.string() + ")");
+                             " (looked next to " + pathToUtf8(package_dir) + ")");
 }
 
 } // namespace genesis
