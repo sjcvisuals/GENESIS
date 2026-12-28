@@ -35,6 +35,8 @@ public:
     SyncDesc after_render() noexcept override;
 
 private:
+    enum class CameraSource { Unknown, Host, Scene, WaitingForHost };
+
     void publishTargetTexture();
     void ensureSession();
     void refreshShowSelector();
@@ -43,6 +45,7 @@ private:
     void applyLoadedSceneOscSettings();
     void applyLoadedSceneRoomTracking();
     void reloadSceneIfNeeded();
+    void renderWithActiveCamera(const ::genesis::GenesisFrameTime& frame_time);
     std::string selectedShowPath() const;
     // Scene Path when set, otherwise the Scene dropdown entry.
     std::string requestedScene() const;
@@ -75,6 +78,7 @@ private:
     std::uint64_t osc_room_person_cursor_ = 0;
     double osc_time_seconds_ = 0.0;
     bool camera_defaults_set_ = false;
+    CameraSource camera_source_ = CameraSource::Unknown;
 };
 
 } // namespace rxext::genesis_ext

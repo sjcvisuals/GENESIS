@@ -382,6 +382,11 @@ void SceneRuntime::resetParticles() {
     particle_step_accumulator_ = 0.0;
 }
 
+void SceneRuntime::prewarmParticles() {
+    particle_world_.prewarm(scene_);
+    particle_step_accumulator_ = 0.0;
+}
+
 void SceneRuntime::applyParticleAuthoring() {
     particle_world_.applyAuthoringToLiving(scene_);
 }

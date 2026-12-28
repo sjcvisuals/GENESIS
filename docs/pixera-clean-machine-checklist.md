@@ -13,7 +13,7 @@ Run `build\package\GenesisSetup-*.exe` (or download it from [GitHub Releases](ht
 Copy `out\ExtGenesis\` (from `BUILD-AND-RUN.bat`) to:
 
 ```
-C:\PIXERA\data\rxExt\ExtGenesis\
+C:\Program Files\AV Stumpfl\Pixera\build_<version>\data\rxExt\ExtGenesis\
 ```
 
 Or browse to that folder via PIXERA's generic RenderBridge extension picker.
@@ -49,7 +49,10 @@ ExtGenesis/
 - [ ] PIXERA loads `ExtGenesis.dll` without API version error
 - [ ] Layer shows **Main** stream at expected resolution
 - [ ] **Scene** dropdown lists each packaged scene once, including **pixera_visibility_test**
-- [ ] **Use Scene Camera** is on for a new clip
+- [ ] Setup's Ready page lists `...\Pixera\build_<version>\data\rxExt\ExtGenesis` for each installed PIXERA version
+- [ ] **Use Scene Camera** is off for a new clip; moving the PIXERA camera changes the perspective, right way up
+- [ ] Turning **Use Scene Camera** on switches to the camera saved in the scene
+- [ ] **medusa** shows two rings of bubbles, also while the timeline is stopped
 - [ ] **Scene Path** set to a full path outside the DLL folder overrides the dropdown; clearing it returns to the dropdown
 - [ ] Selecting **pixera_visibility_test** renders a bright yellow cube, green sphere, and blue stage
 - [ ] Selecting bundled `default` stays empty (no auto cube)

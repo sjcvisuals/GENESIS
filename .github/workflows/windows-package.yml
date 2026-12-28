@@ -69,18 +69,20 @@ jobs:
             "genesis_topology_validate",
             "genesis_determinism_harness",
             "ExtGenesis",
-            "genesis_scene_path_smoke"
+            "genesis_scene_path_smoke",
+            "genesis_host_camera_smoke"
           )
           cmake --build build --config Release -j --target @targets
 
-      - name: Scene scan / Scene Path smoke
+      - name: Scene scan / host camera smokes
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Path build -Recurse -Filter genesis_scene_path_smoke.exe |
-            Select-Object -First 1
-          if (-not $exe) { throw "genesis_scene_path_smoke.exe missing" }
-          & $exe.FullName
-          if ($LASTEXITCODE -ne 0) { throw "scene path smoke failed" }
+          foreach ($name in "genesis_scene_path_smoke", "genesis_host_camera_smoke") {
+            $exe = Get-ChildItem -Path build -Recurse -Filter "$name.exe" | Select-Object -First 1
+            if (-not $exe) { throw "$name.exe missing" }
+            & $exe.FullName
+            if ($LASTEXITCODE -ne 0) { throw "$name failed" }
+          }
 
       - name: Verify WinSparkle.dll next to editor
         shell: pwsh

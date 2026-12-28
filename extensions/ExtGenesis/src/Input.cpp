@@ -5,6 +5,7 @@
 #include "SceneSelectors.h"
 #include "platform/Paths.hpp"
 #include "platform/Version.hpp"
+#include "runtime/HostCamera.hpp"
 #include "runtime/HostTimingAdapter.hpp"
 #include "runtime/RuntimePaths.hpp"
 #include "protocol/OscProtocol.hpp"
@@ -14,7 +15,6 @@
 
 #include <format>
 #include <algorithm>
-#include <glm/gtc/matrix_transform.hpp>
 #include <volk.h>
 
 namespace rxext::genesis_ext {
@@ -26,13 +26,17 @@ constexpr auto kHandleType = HandleType::OPAQUE_WIN32;
 constexpr auto kHandleType = HandleType::OPAQUE_FD;
 #endif
 
-glm::dmat4 defaultViewMatrix() {
-    return glm::lookAt(glm::dvec3(0.0, -1.0, -2.0), glm::dvec3(0.0), glm::dvec3(0.0, 1.0, 0.0));
+double aspectRatio(std::uint32_t width, std::uint32_t height) {
+    return (height > 0) ? static_cast<double>(width) / static_cast<double>(height) : 1.0;
 }
 
-glm::dmat4 defaultProjectionMatrix(std::uint32_t width, std::uint32_t height) {
-    const float aspect = (height > 0) ? static_cast<float>(width) / static_cast<float>(height) : 1.0f;
-    return glm::dmat4(glm::perspectiveRH_ZO(glm::radians(45.0f), aspect, 0.1f, 100.0f));
+std::string formatMatrix(const glm::dmat4& m) {
+    std::string text;
+    for (int column = 0; column < 4; ++column) {
+        text += std::format("{}{:.4g} {:.4g} {:.4g} {:.4g}", column > 0 ? " | " : "", m[column][0],
+                            m[column][1], m[column][2], m[column][3]);
+    }
+    return text;
 }
 
 } // namespace
@@ -108,10 +112,11 @@ bool Input::update_settings(ValueSet settings) noexcept try {
     ensureSession();
     session_->resize(width_, height_);
     publishTargetTexture();
-    // Apply fallback host cameras once. Later PIXERA tracking matrices must survive settings updates.
+    // Publish placeholder host cameras once. Later PIXERA tracking matrices must survive settings updates.
     if (!camera_defaults_set_ && view_matrix_ && projection_matrix_) {
-        view_matrix_->set_value(defaultViewMatrix());
-        projection_matrix_->set_value(defaultProjectionMatrix(width_, height_));
+        view_matrix_->set_value(::genesis::hostViewPlaceholder());
+        projection_matrix_->set_value(
+            ::genesis::hostProjectionPlaceholder(aspectRatio(width_, height_)));
         camera_defaults_set_ = true;
     }
     reloadSceneIfNeeded();
@@ -189,10 +194,11 @@ void Input::applyLoadedPixeraConfig() {
     }
 
     // The clip owns Use Scene Camera: writing it here would fight the value stored in the
-    // host project. The package's use_scene_camera is not consulted, since editor saves
-    // before v0.1.12 always wrote false. Scenes without a camera use the host matrices.
+    // host project. The package's use_scene_camera is not consulted either: the PIXERA camera
+    // drives the view unless the operator opts out on the clip.
     const bool has_camera = session_->sceneRuntime().scene().ensureActiveOutputCamera();
-    host().log_info(std::format("GENESIS use_scene_camera={} (output camera {})",
+    camera_source_ = CameraSource::Unknown;
+    host().log_info(std::format("GENESIS use_scene_camera={} (scene camera {})",
                                 use_scene_camera_ && use_scene_camera_->value() ? "on" : "off",
                                 has_camera ? "yes" : "none"));
 
@@ -403,15 +409,38 @@ RenderResult Input::render() noexcept try {
         ::genesis::hostTimingFromPixeraTimeline(timeline_time);
     const ::genesis::GenesisFrameTime frame_time = session_->advanceProductionTime(timing);
     session_->tickFrame(frame_time);
-    const bool use_scene_camera = use_scene_camera_ && use_scene_camera_->value();
-    const glm::dmat4 view = view_matrix_ ? view_matrix_->value() : defaultViewMatrix();
-    const glm::dmat4 projection =
-        projection_matrix_ ? projection_matrix_->value() : defaultProjectionMatrix(width_, height_);
-    session_->render(view, projection, frame_time, use_scene_camera);
+    renderWithActiveCamera(frame_time);
     return RenderResult::Succeeded;
 } catch (const std::exception& ex) {
     host().log_error(std::format("GENESIS render failed: {}", ex.what()));
     return RenderResult::Failed;
+}
+
+void Input::renderWithActiveCamera(const ::genesis::GenesisFrameTime& frame_time) {
+    const double aspect = aspectRatio(width_, height_);
+    const glm::dmat4 host_view = view_matrix_->value();
+    const glm::dmat4 host_projection = projection_matrix_->value();
+    const std::optional<::genesis::HostCamera> host_camera =
+        ::genesis::resolveHostCamera(host_view, host_projection, aspect);
+
+    // Until PIXERA supplies a camera, the scene's own framing beats an arbitrary viewpoint.
+    const bool use_scene_camera = use_scene_camera_->value() || !host_camera;
+    const CameraSource source = use_scene_camera_->value() ? CameraSource::Scene
+                                : host_camera              ? CameraSource::Host
+                                                           : CameraSource::WaitingForHost;
+    if (source != camera_source_) {
+        camera_source_ = source;
+        host().log_info(std::format(
+            "GENESIS camera: {} (host view [{}], host projection [{}])",
+            source == CameraSource::Scene  ? "scene camera, Use Scene Camera is on"
+            : source == CameraSource::Host ? "PIXERA camera"
+                                           : "scene camera, PIXERA has not supplied a camera",
+            formatMatrix(host_view), formatMatrix(host_projection)));
+    }
+
+    const ::genesis::HostCamera camera =
+        host_camera.value_or(::genesis::fallbackHostCamera(aspect));
+    session_->render(camera.view, camera.projection, frame_time, use_scene_camera);
 }
 
 SyncDesc Input::after_render() noexcept {

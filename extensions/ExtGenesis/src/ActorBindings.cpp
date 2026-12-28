@@ -214,7 +214,9 @@ void ActorBindings::registerSceneParameters(Input& input,
     scene_path->set_property(PropertyNames::name, "Scene Path (overrides Scene)");
     applySceneGroupProperties(scene_path);
 
-    use_scene_camera = input.add_parameter<ParameterBool>("use_scene_camera", true);
+    // Named differently from the old "use_scene_camera": v0.1.12 switched that one on by itself
+    // and PIXERA projects may have stored it, which would keep ignoring the PIXERA camera.
+    use_scene_camera = input.add_parameter<ParameterBool>("scene_camera_override", false);
     use_scene_camera->set_property(PropertyNames::name, "Use Scene Camera");
     applySceneGroupProperties(use_scene_camera);
 

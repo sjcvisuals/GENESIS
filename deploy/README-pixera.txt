@@ -13,7 +13,10 @@ Point PIXERA at that DLL. Keep the sibling folders next to it
 Install (playback machine)
 --------------------------
 Copy the entire ExtGenesis folder to:
-  <PIXERA>/data/rxExt/ExtGenesis/
+  <PIXERA>\build_<version>\data\rxExt\ExtGenesis\
+for example
+  C:\Program Files\AV Stumpfl\Pixera\build_26-1_R_44\data\rxExt\ExtGenesis\
+GenesisSetup does this for every build_* folder it finds.
 
 Required files
 --------------
@@ -42,7 +45,8 @@ Scene loading
     D:\Shows\MyShow.genesis
   Quotes from Explorer's "Copy as path" are fine. Scene Path overrides the dropdown;
   clear it to use the dropdown again. Every playback machine needs that path.
-- "Use Scene Camera" is on by default. Turn it off only when PIXERA drives the camera.
+- The PIXERA camera drives the view. Turn on "Use Scene Camera" to use the camera saved in
+  the scene instead. If PIXERA supplies no camera, the scene camera is used.
 - PIXERA logs the version and folder of the loaded DLL plus every scene it found.
   If the dropdown looks out of date, check there that PIXERA loaded the DLL you updated.
 

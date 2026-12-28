@@ -54,11 +54,11 @@ PIXERA rejects extensions when `api_version` does not match its RenderBridge SDK
 Some workflows still expect extensions under:
 
 ```
-<PIXERA>/data/rxExt/ExtGenesis/ExtGenesis.dll
-<PIXERA>/data/rxExt/ExtGenesis/assets/
+C:\Program Files\AV Stumpfl\Pixera\build_<version>\data\rxExt\ExtGenesis\ExtGenesis.dll
+C:\Program Files\AV Stumpfl\Pixera\build_<version>\data\rxExt\ExtGenesis\assets\
 ```
 
-A GENESIS installer can register there, but the generic extension path picker is the simpler dev workflow.
+PIXERA keeps each version in its own `build_*` folder (for example `build_26-1_R_44`), and each version only reads its own `data\rxExt`. GenesisSetup installs into every `build_*` folder under the PIXERA folder you choose, or into one version if you choose that `build_*` folder. The Ready page lists the exact targets. Run Setup again after installing a new PIXERA version. Silent installs accept `/PIXERADIR="<folder>"`.
 
 ## Build `ExtGenesis.dll`
 
@@ -108,7 +108,7 @@ Example (`assets/scenes/default.gns`):
 }
 ```
 
-When a `.gns` loads, ExtGenesis reads the embedded PIXERA metadata. The package's `use_scene_camera` is not applied: the clip's **Use Scene Camera** parameter decides, and it defaults to on.
+When a `.gns` loads, ExtGenesis reads the embedded PIXERA metadata. The package's `use_scene_camera` is not applied: the clip's **Use Scene Camera** parameter decides, and it defaults to off so the PIXERA camera drives the view.
 
 **Workflow:** save a `.genesis` or `.gns` from the GENESIS editor into the extension’s **`scenes/`** folder (next to `ExtGenesis.dll`), then pick it from the layer **Scene** dropdown. Bundled packaged shows under `assets/scenes/` are scanned too.
 
@@ -116,8 +116,8 @@ When a `.gns` loads, ExtGenesis reads the embedded PIXERA metadata. The package'
 
 1. Keep `scenes/` and `assets/` next to `ExtGenesis.dll` (installer layout also uses `Scenes/`).
 2. In the GENESIS layer, open **Scene** and choose **pixera_visibility_test** (friendly label from the file stem).
-3. Leave **Use Scene Camera** on. The show draws a large yellow cube, a green sphere, and a blue stage — obvious on a dark PIXERA output.
-4. Logs should include `GENESIS loaded show` and `GENESIS use_scene_camera=on`.
+3. Leave **Use Scene Camera** off and move the PIXERA camera; the perspective follows. The show draws a large yellow cube, a green sphere, and a blue stage — obvious on a dark PIXERA output.
+4. Logs should include `GENESIS loaded show` and `GENESIS camera: PIXERA camera`.
 
 Saved editor scenes store the Protocol OSC bind IP, port, and listening flag. Playback restores that endpoint; if the saved NIC is missing, GENESIS falls back to `0.0.0.0` and keeps rendering.
 
@@ -161,7 +161,7 @@ To match that for GENESIS we still need (product + code):
 
 1. **PIXERA compositing import** for `.gns` (file picker → layer + parameters), likely with AV Stumpfl UI work or shipping GENESIS inside PIXERA like Notch.
 2. **`enumerate_stream_settings` from `.gns`** so opening a show discovers streams/cameras automatically (RenderBridge API pattern).
-3. **One-time installer** that registers `ExtGenesis` under `data/rxExt/`.
+3. **One-time installer** that registers `ExtGenesis` under each PIXERA `build_*\data\rxExt\`.
 
 `.scene.json` remains the editor authoring format; `.gns` is the shipping/import format for shows.
 
@@ -175,19 +175,27 @@ Mesh actors and lights are **authored in the show file** (`.gns` / `.scene.json`
 |-----------|--------|
 | `show_select` | Dropdown of packaged shows (`.gns` / `.genesis`) in `scenes/` and `assets/scenes/` |
 | `scene_path` | Full path to a scene file; overrides `show_select` when set |
-| `use_scene_camera` | Use the scene output camera instead of view/proj matrices (default on) |
+| `scene_camera_override` | **Use Scene Camera**: use the scene output camera instead of the PIXERA camera (default off) |
 | `reload_scene` | Force reload after editor save (clears on next frame) |
 
 Global stream parameters:
 
 | Parameter | Purpose | Effect |
 |-----------|---------|--------|
-| `view_matrix` | ViewMatrix | Camera view (when not using scene camera) |
-| `projection_matrix` | ProjectionMatrix | Camera projection |
-| `use_scene_camera` | — | Use the scene’s output camera instead of view/proj |
+| `view_matrix` | ViewMatrix | PIXERA camera view (when not using the scene camera) |
+| `projection_matrix` | ProjectionMatrix | PIXERA camera projection |
+| `scene_camera_override` | — | Use the scene’s output camera instead of view/proj |
 | `show_select` | — | Dropdown of packaged shows from `scenes/` and `assets/scenes/` |
 | `reload_scene` | — | Force reload after editor save (clears on next frame) |
 | `time` | TimelineTime | Timeline clock |
+
+### Camera convention
+
+PIXERA's matrices are read the way the SDK's `ExtSampleVK` reads them: column-major, right-handed, Y up, 1 unit = 1 m, OpenGL clip space (depth -1..1). `runtime/HostCamera.cpp` converts them to GENESIS clip space. Until PIXERA writes a view matrix, GENESIS frames the shot with the scene camera.
+
+### Stopped timelines
+
+Particles only advance while the timeline plays. After loading a scene or jumping in time, continuous looping emitters start already populated, so a stopped timeline still shows them. Bursts, delayed and one-shot emitters start at their authored time.
 
 ## Local test with RX.exe
 
@@ -240,6 +248,6 @@ PIXERA compositor (sampler output)
 - **Nothing in preview**: Preview and output use the same extension render path; both need a valid **adapter LUID** (PIXERA usually injects this per engine). Ensure layer opacity is up and **Scene** points at a valid packaged show. Check PIXERA logs for `GENESIS` messages.
 - **Black output**: Confirm adapter LUID matches the GPU PIXERA uses for shared textures. Then pick **Pixera Visibility Test** (`pixera_visibility_test`) from **Scene**. You should see a bright yellow cube, green sphere, and blue stage. `default` is an empty scene by design.
 - **Scene not found**: Put the `.genesis` / `.gns` under `scenes/` (or `assets/scenes/`) next to `ExtGenesis.dll`, then pick it from **Scene**. If using `scene_ref`, keep the referenced scene next to the package file. Authoring `.scene.json` alone is not listed in the dropdown.
-- **Scene missing from the dropdown**: PIXERA is probably running another copy of the DLL. Check the log line `initializing GENESIS stream … (v… from <folder>, N scenes)` against the copy you updated: Setup only updates `<PIXERA>\data\rxExt\ExtGenesis`. Re-import that DLL, or set **Scene Path**.
-- **Wrong camera**: **Use Scene Camera** is on by default and uses the scene's Camera actor. Clips created before it defaulted on may still have it stored as off. Uncheck **Use Scene Camera** only when PIXERA tracking should drive the view.
+- **Scene missing from the dropdown**: PIXERA is probably running another copy of the DLL. Check the log line `initializing GENESIS stream … (v… from <folder>, N scenes)` against the copy you updated: Setup updates `<PIXERA>\build_*\data\rxExt\ExtGenesis`. Re-import that DLL, or set **Scene Path**.
+- **PIXERA camera has no effect**: Check that **Use Scene Camera** is off. The log line `GENESIS camera: …` names the camera in use and prints the matrices PIXERA supplied; `PIXERA has not supplied a camera` means the view matrix was never written.
 - **Missing actor params in PIXERA**: Expected for now — author in GENESIS and reload the packaged show. Expose-from-Genesis comes later.

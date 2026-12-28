@@ -132,7 +132,7 @@ Stable IDs (not display names):
 
 - `show_select` — packaged scene selection enum (`.gns` / `.genesis` under `scenes/` + `assets/scenes/`)
 - `scene_path` — full path to a scene file, overrides `show_select` when set
-- `use_scene_camera` — bool, default on
+- `scene_camera_override` — bool (**Use Scene Camera**), default off
 - `reload_scene` — force reload
 - `view_matrix`, `projection_matrix` — camera override
 - `time` — timeline

@@ -237,6 +237,7 @@ target_link_libraries(genesis_remover_core PUBLIC
 
 add_library(genesis_runtime STATIC
     runtime/GenesisSession.cpp
+    runtime/HostCamera.cpp
     runtime/GenesisFrameTime.cpp
     runtime/HostTimingAdapter.cpp
     runtime/PerfDebug.cpp
@@ -406,6 +407,10 @@ if(GENESIS_BUILD_EXAMPLES)
     # ExtGenesis Scene dropdown scan + manual Scene Path (no Vulkan device).
     add_executable(genesis_scene_path_smoke examples/scene_path_smoke/main.cpp)
     target_link_libraries(genesis_scene_path_smoke PRIVATE genesis_runtime)
+
+    # Host (Pixera) camera matrices -> GENESIS clip space (no Vulkan device).
+    add_executable(genesis_host_camera_smoke examples/host_camera_smoke/main.cpp)
+    target_link_libraries(genesis_host_camera_smoke PRIVATE genesis_runtime)
 
     # CPU ParticleWorld determinism + sprite batch smoke (links engine runtime).
     add_executable(genesis_particle_world_smoke examples/particle_smoke/world_main.cpp)
