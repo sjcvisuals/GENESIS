@@ -10,6 +10,7 @@ InstallerPath=""
 Prerelease=0
 Draft=0
 Title=""
+Target="main"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -17,6 +18,7 @@ while [[ $# -gt 0 ]]; do
     --repo) GitHubRepo="$2"; shift 2 ;;
     --installer) InstallerPath="$2"; shift 2 ;;
     --title) Title="$2"; shift 2 ;;
+    --target) Target="$2"; shift 2 ;;
     --prerelease) Prerelease=1; shift ;;
     --draft) Draft=1; shift ;;
     *) echo "Unknown arg: $1" >&2; exit 2 ;;
@@ -72,6 +74,8 @@ else
   gh release create "$tag" "${assets[@]}" \
     --repo "$GitHubRepo" \
     --title "$Title" \
+    --target "$Target" \
+    --generate-notes \
     --notes-file "$notesFile" \
     "${extra[@]}"
 fi
@@ -79,6 +83,3 @@ fi
 echo ""
 echo "Release: https://github.com/${GitHubRepo}/releases/tag/${tag}"
 echo "Appcast: https://github.com/${GitHubRepo}/releases/latest/download/appcast.xml"
-echo ""
-echo "PRIVATE REPO: WinSparkle cannot auth to GitHub (assets 404 anonymously)."
-echo "Make the repo public, or mirror appcast.xml + Setup.exe to public HTTPS and set GENESIS_UPDATE_FEED."
