@@ -69,6 +69,7 @@ bool GenesisSession::tryLoadResolved(const RuntimeSceneResource& resource) {
     }
 
     scene_ = std::move(candidate);
+    prewarm_pending_ = true;
     last_pixera_config_ = pixera;
     last_load_error_.clear();
     return true;
@@ -85,6 +86,12 @@ GenesisFrameTime GenesisSession::advanceProductionTime(const HostTimingInput& in
 
 void GenesisSession::tickFrame(const GenesisFrameTime& frame_time) {
     tickScenePlayback(*scene_, frame_time);
+    // Hosts sit on stopped timelines and jump around; looping emitters would otherwise show
+    // nothing until the timeline has played for a particle lifetime.
+    if (prewarm_pending_ || frame_time.is_discontinuity) {
+        scene_->prewarmParticles();
+        prewarm_pending_ = false;
+    }
 }
 
 void GenesisSession::prepareFrameUniforms(const glm::dmat4& view, const glm::dmat4& projection,
@@ -92,10 +99,7 @@ void GenesisSession::prepareFrameUniforms(const glm::dmat4& view, const glm::dma
     const glm::dmat4 view_proj = projection * view;
     glm::mat4 view_proj_f = glm::mat4(view_proj);
 
-    glm::vec3 camera_pos{0.0f, 0.0f, 0.0f};
-    if (std::optional<glm::vec3> pos = scene_->outputCameraPosition()) {
-        camera_pos = *pos;
-    }
+    const glm::vec3 camera_pos(glm::inverse(view)[3]);
 
     frame_uniforms_ = buildFrameUniforms(scene_->scene(), glm::value_ptr(view_proj_f), camera_pos,
                                          &look_settings_,

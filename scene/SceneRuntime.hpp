@@ -163,6 +163,8 @@ public:
     void tickParticlesSteps(std::uint64_t steps, float fixed_step_seconds);
     void flushParticleGpuUpdates(VkCommandBuffer cmd);
     void resetParticles();
+    // Restart with looping emitters already in steady state (see ParticleWorld::prewarm).
+    void prewarmParticles();
     // Apply emitter authoring to living particles (trail/module edits) without full reset.
     void applyParticleAuthoring();
     ParticleWorld& particleWorld() { return particle_world_; }

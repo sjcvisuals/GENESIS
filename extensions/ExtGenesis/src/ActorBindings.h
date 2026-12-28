@@ -43,6 +43,7 @@ class ActorBindings {
 public:
     void registerSceneParameters(Input& input,
                                  ParameterInt*& show_select,
+                                 ParameterString*& scene_path,
                                  ParameterBool*& use_scene_camera,
                                  ParameterBool*& reload_scene,
                                  ParameterVector3*& target_position);

@@ -60,7 +60,7 @@ Production topology, node assignment, and per-output metrics exist so **playback
 
 Available today:
 - `time` → `PurposeNames::TimelineTime`
-- `view_matrix`, `projection_matrix`, `use_scene_camera`
+- `view_matrix`, `projection_matrix`, `scene_camera_override`
 - Stream resolution from RX settings
 - Adapter LUID from device/stream settings
 

@@ -3,6 +3,9 @@
 #include "ModulePaths.h"
 #include "ResourceLoader.h"
 #include "SceneSelectors.h"
+#include "platform/Paths.hpp"
+#include "platform/Version.hpp"
+#include "runtime/HostCamera.hpp"
 #include "runtime/HostTimingAdapter.hpp"
 #include "runtime/RuntimePaths.hpp"
 #include "protocol/OscProtocol.hpp"
@@ -12,7 +15,6 @@
 
 #include <format>
 #include <algorithm>
-#include <glm/gtc/matrix_transform.hpp>
 #include <volk.h>
 
 namespace rxext::genesis_ext {
@@ -24,27 +26,35 @@ constexpr auto kHandleType = HandleType::OPAQUE_WIN32;
 constexpr auto kHandleType = HandleType::OPAQUE_FD;
 #endif
 
-glm::dmat4 defaultViewMatrix() {
-    return glm::lookAt(glm::dvec3(0.0, -1.0, -2.0), glm::dvec3(0.0), glm::dvec3(0.0, 1.0, 0.0));
+double aspectRatio(std::uint32_t width, std::uint32_t height) {
+    return (height > 0) ? static_cast<double>(width) / static_cast<double>(height) : 1.0;
 }
 
-glm::dmat4 defaultProjectionMatrix(std::uint32_t width, std::uint32_t height) {
-    const float aspect = (height > 0) ? static_cast<float>(width) / static_cast<float>(height) : 1.0f;
-    return glm::dmat4(glm::perspectiveRH_ZO(glm::radians(45.0f), aspect, 0.1f, 100.0f));
+std::string formatMatrix(const glm::dmat4& m) {
+    std::string text;
+    for (int column = 0; column < 4; ++column) {
+        text += std::format("{}{:.4g} {:.4g} {:.4g} {:.4g}", column > 0 ? " | " : "", m[column][0],
+                            m[column][1], m[column][2], m[column][3]);
+    }
+    return text;
 }
 
 } // namespace
 
 Input::Input(std::uint64_t adapter_luid, ValueSet settings)
     : adapter_luid_(adapter_luid), settings_(std::move(settings)), module_dir_(extensionModuleDirectory()) {
-    ::genesis::setRuntimeAssetRoots(module_dir_);
+    // Projects may reference a copy of the DLL without its folders; the GENESIS install on
+    // this machine then still provides the packaged scenes.
+    ::genesis::InstalledGenesis installed = ::genesis::findInstalledGenesis();
+    installed_scene_dirs_ = std::move(installed.scene_directories);
+    ::genesis::setRuntimeAssetRoots(module_dir_, installed.asset_roots);
 
     sampler_ = add_output_parameter<ParameterTexture>(ParameterNames::sampler);
 
-    // Notch-like clip: Scene picker only. Background Remover is a separate product/DLL.
+    // Notch-like clip: Scene picker plus a manual path. Background Remover is a separate product/DLL.
     ParameterVector3* position_param = nullptr;
-    actor_bindings_.registerSceneParameters(*this, show_select_, use_scene_camera_, reload_scene_,
-                                              position_param);
+    actor_bindings_.registerSceneParameters(*this, show_select_, scene_path_, use_scene_camera_,
+                                            reload_scene_, position_param);
 
     show_perf_debug_ = add_parameter<ParameterBool>("show_perf_debug", false);
     show_perf_debug_->set_property(PropertyNames::name, "Show Perf Debug");
@@ -69,8 +79,12 @@ Input::Input(std::uint64_t adapter_luid, ValueSet settings)
 Input::~Input() = default;
 
 bool Input::initialize() noexcept try {
-    host().log_info(std::format("initializing GENESIS stream '{}' ({} packaged scenes)",
-                                settings_.get(SettingNames::handle), show_paths_.size()));
+    host().log_info(std::format("initializing GENESIS stream '{}' (v{} from {}, {} scenes)",
+                                settings_.get(SettingNames::handle), GENESIS_VERSION_STRING,
+                                ::genesis::pathToUtf8(module_dir_), show_paths_.size()));
+    for (const std::string& show : show_paths_) {
+        host().log_info(std::format("GENESIS scene available: {}", show));
+    }
     if (!update_settings(std::move(settings_))) {
         return false;
     }
@@ -92,16 +106,17 @@ bool Input::update_settings(ValueSet settings) noexcept try {
     if (session_ && session_adapter_luid_ != adapter_luid_) {
         session_.reset();
         loaded_scene_resource_.clear();
-        loaded_show_index_ = -1;
+        failed_scene_resource_.clear();
     }
 
     ensureSession();
     session_->resize(width_, height_);
     publishTargetTexture();
-    // Apply fallback host cameras once. Later PIXERA tracking matrices must survive settings updates.
+    // Publish placeholder host cameras once. Later PIXERA tracking matrices must survive settings updates.
     if (!camera_defaults_set_ && view_matrix_ && projection_matrix_) {
-        view_matrix_->set_value(defaultViewMatrix());
-        projection_matrix_->set_value(defaultProjectionMatrix(width_, height_));
+        view_matrix_->set_value(::genesis::hostViewPlaceholder());
+        projection_matrix_->set_value(
+            ::genesis::hostProjectionPlaceholder(aspectRatio(width_, height_)));
         camera_defaults_set_ = true;
     }
     reloadSceneIfNeeded();
@@ -126,8 +141,12 @@ void Input::ensureSession() {
     session_adapter_luid_ = adapter_luid_;
 }
 
+std::vector<std::string> Input::scanShows() const {
+    return ::genesis::scanRuntimeShowResources(module_dir_, installed_scene_dirs_);
+}
+
 void Input::refreshShowSelector() {
-    const std::vector<std::string> scanned = ::genesis::scanRuntimeShowResources(module_dir_);
+    const std::vector<std::string> scanned = scanShows();
     const std::int32_t previous_index = show_select_ ? show_select_->value() : 0;
     const std::string previous_resource = show_paths_.empty() ? "demo" : selectedShowPath();
 
@@ -138,9 +157,13 @@ void Input::refreshShowSelector() {
 }
 
 void Input::refreshParameterCatalog() {
-    // Only refresh the scene dropdown when packaged shows appear/disappear beside the DLL.
-    const std::vector<std::string> scanned = ::genesis::scanRuntimeShowResources(module_dir_);
-    if (scanned == show_paths_) {
+    // Pick up added/removed shows, without walking the folders every frame.
+    const auto now = std::chrono::steady_clock::now();
+    if (now < next_show_scan_) {
+        return;
+    }
+    next_show_scan_ = now + std::chrono::seconds(1);
+    if (scanShows() == show_paths_) {
         return;
     }
     refreshShowSelector();
@@ -156,36 +179,32 @@ std::string Input::selectedShowPath() const {
     return show_paths_[static_cast<std::size_t>(clamped)];
 }
 
+std::string Input::requestedScene() const {
+    if (scene_path_) {
+        if (std::string path = ::genesis::normalizeScenePath(scene_path_->value()); !path.empty()) {
+            return path;
+        }
+    }
+    return selectedShowPath();
+}
+
 void Input::applyLoadedPixeraConfig() {
     if (!session_) {
         return;
     }
 
+    // The clip owns Use Scene Camera: writing it here would fight the value stored in the
+    // host project. The package's use_scene_camera is not consulted either: the PIXERA camera
+    // drives the view unless the operator opts out on the clip.
+    const bool has_camera = session_->sceneRuntime().scene().ensureActiveOutputCamera();
+    camera_source_ = CameraSource::Unknown;
+    host().log_info(std::format("GENESIS use_scene_camera={} (scene camera {})",
+                                use_scene_camera_ && use_scene_camera_->value() ? "on" : "off",
+                                has_camera ? "yes" : "none"));
+
     const std::optional<::genesis::GnsPixeraConfig>& pixera = session_->pixeraConfig();
-
-    if (use_scene_camera_) {
-        bool use_cam = pixera.has_value() && !pixera->streams.empty() &&
-                       pixera->streams.front().use_scene_camera;
-        // Older editor saves wrote use_scene_camera=false even when the scene has a Camera.
-        if (session_->sceneRuntime().scene().ensureActiveOutputCamera()) {
-            use_cam = true;
-        }
-        use_scene_camera_->set_value(use_cam);
-        host().log_info(std::format("GENESIS use_scene_camera={} (output camera {})",
-                                    use_cam ? "on" : "off",
-                                    session_->sceneRuntime().scene().activeOutputCameraNode()
-                                        ? "yes"
-                                        : "none"));
-    }
-
     if (!pixera.has_value()) {
         return;
-    }
-
-    if (show_select_) {
-        const std::int32_t show_index =
-            findSelectorIndex(show_paths_, loaded_scene_resource_, show_select_->value());
-        setShowEnumOptions(show_select_, show_paths_, show_index);
     }
 
     if (!pixera->bindings.target_node.empty()) {
@@ -225,31 +244,35 @@ void Input::reloadSceneIfNeeded() {
         return;
     }
 
-    const std::string resource = selectedShowPath();
-    const std::int32_t show_index = show_select_ ? show_select_->value() : 0;
-    if (resource == loaded_scene_resource_ && show_index == loaded_show_index_) {
+    const std::string resource = requestedScene();
+    if (resource == loaded_scene_resource_) {
+        failed_scene_resource_.clear();
+        return;
+    }
+    if (resource == failed_scene_resource_) {
         return;
     }
 
-    if (const std::optional<ResolvedSceneResource> resolved =
-            resolveSceneResource(host(), resource, module_dir_)) {
-        if (session_->tryLoadResolved(toGenesisRuntimeResource(*resolved))) {
-            loaded_scene_resource_ = resource;
-            loaded_show_index_ = show_index;
-            applyLoadedPixeraConfig();
-            applyLoadedSceneOscSettings();
-            applyLoadedSceneRoomTracking();
-            // Fresh per-stream cursors so dual-GPU consumers replay from the shared OSC hub.
-            osc_particle_cursor_ = 0;
-            osc_room_person_cursor_ = 0;
-            host().log_info(std::format("GENESIS loaded show '{}'", resource));
-        } else {
-            host().log_error(std::format("GENESIS failed to load show '{}': {}", resource,
-                                         session_->lastLoadError()));
-        }
-    } else {
-        host().log_error(std::format("GENESIS could not resolve show '{}'", resource));
+    const std::optional<ResolvedSceneResource> resolved =
+        resolveSceneResource(host(), resource, module_dir_);
+    if (!resolved || !session_->tryLoadResolved(toGenesisRuntimeResource(*resolved))) {
+        failed_scene_resource_ = resource;
+        host().log_error(std::format(
+            "GENESIS failed to load scene '{}': {}. Keeping the current scene; fix the path or "
+            "toggle Reload Scene to retry.",
+            resource, resolved ? session_->lastLoadError() : "file not found"));
+        return;
     }
+
+    loaded_scene_resource_ = resource;
+    failed_scene_resource_.clear();
+    applyLoadedPixeraConfig();
+    applyLoadedSceneOscSettings();
+    applyLoadedSceneRoomTracking();
+    // Fresh per-stream cursors so dual-GPU consumers replay from the shared OSC hub.
+    osc_particle_cursor_ = 0;
+    osc_room_person_cursor_ = 0;
+    host().log_info(std::format("GENESIS loaded show '{}'", resource));
 }
 
 void Input::applyLoadedSceneRoomTracking() {
@@ -336,7 +359,7 @@ bool Input::update() noexcept try {
     }
     if (reload_scene_ && reload_scene_->value()) {
         loaded_scene_resource_.clear();
-        loaded_show_index_ = -1;
+        failed_scene_resource_.clear();
         reload_scene_->set_value(false);
         host().log_info("GENESIS manual scene reload requested");
     }
@@ -386,15 +409,38 @@ RenderResult Input::render() noexcept try {
         ::genesis::hostTimingFromPixeraTimeline(timeline_time);
     const ::genesis::GenesisFrameTime frame_time = session_->advanceProductionTime(timing);
     session_->tickFrame(frame_time);
-    const bool use_scene_camera = use_scene_camera_ && use_scene_camera_->value();
-    const glm::dmat4 view = view_matrix_ ? view_matrix_->value() : defaultViewMatrix();
-    const glm::dmat4 projection =
-        projection_matrix_ ? projection_matrix_->value() : defaultProjectionMatrix(width_, height_);
-    session_->render(view, projection, frame_time, use_scene_camera);
+    renderWithActiveCamera(frame_time);
     return RenderResult::Succeeded;
 } catch (const std::exception& ex) {
     host().log_error(std::format("GENESIS render failed: {}", ex.what()));
     return RenderResult::Failed;
+}
+
+void Input::renderWithActiveCamera(const ::genesis::GenesisFrameTime& frame_time) {
+    const double aspect = aspectRatio(width_, height_);
+    const glm::dmat4 host_view = view_matrix_->value();
+    const glm::dmat4 host_projection = projection_matrix_->value();
+    const std::optional<::genesis::HostCamera> host_camera =
+        ::genesis::resolveHostCamera(host_view, host_projection, aspect);
+
+    // Until PIXERA supplies a camera, the scene's own framing beats an arbitrary viewpoint.
+    const bool use_scene_camera = use_scene_camera_->value() || !host_camera;
+    const CameraSource source = use_scene_camera_->value() ? CameraSource::Scene
+                                : host_camera              ? CameraSource::Host
+                                                           : CameraSource::WaitingForHost;
+    if (source != camera_source_) {
+        camera_source_ = source;
+        host().log_info(std::format(
+            "GENESIS camera: {} (host view [{}], host projection [{}])",
+            source == CameraSource::Scene  ? "scene camera, Use Scene Camera is on"
+            : source == CameraSource::Host ? "PIXERA camera"
+                                           : "scene camera, PIXERA has not supplied a camera",
+            formatMatrix(host_view), formatMatrix(host_projection)));
+    }
+
+    const ::genesis::HostCamera camera =
+        host_camera.value_or(::genesis::fallbackHostCamera(aspect));
+    session_->render(camera.view, camera.projection, frame_time, use_scene_camera);
 }
 
 SyncDesc Input::after_render() noexcept {

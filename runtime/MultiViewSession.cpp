@@ -108,10 +108,7 @@ void MultiViewSession::prepareFrameUniforms(const OutputSlot& slot, const glm::d
     const glm::dmat4 view_proj = projection * view;
     glm::mat4 view_proj_f = glm::mat4(view_proj);
 
-    glm::vec3 camera_pos{0.0f, 0.0f, 0.0f};
-    if (std::optional<glm::vec3> pos = scene_->outputCameraPosition()) {
-        camera_pos = *pos;
-    }
+    const glm::vec3 camera_pos(glm::inverse(view)[3]);
 
     out_uniforms = buildFrameUniforms(scene_->scene(), glm::value_ptr(view_proj_f), camera_pos,
                                       &look_settings_,

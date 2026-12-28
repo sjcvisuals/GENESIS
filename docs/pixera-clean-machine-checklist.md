@@ -13,7 +13,7 @@ Run `build\package\GenesisSetup-*.exe` (or download it from [GitHub Releases](ht
 Copy `out\ExtGenesis\` (from `BUILD-AND-RUN.bat`) to:
 
 ```
-C:\PIXERA\data\rxExt\ExtGenesis\
+C:\Program Files\AV Stumpfl\Pixera\build_<version>\data\rxExt\ExtGenesis\
 ```
 
 Or browse to that folder via PIXERA's generic RenderBridge extension picker.
@@ -48,14 +48,19 @@ ExtGenesis/
 
 - [ ] PIXERA loads `ExtGenesis.dll` without API version error
 - [ ] Layer shows **Main** stream at expected resolution
-- [ ] **Show** dropdown lists files from `scenes/` and `assets/scenes/` next to the DLL
+- [ ] **Scene** dropdown lists each packaged scene once, including **pixera_visibility_test**
+- [ ] Setup's Ready page lists `...\Pixera\build_<version>\data\rxExt\ExtGenesis` for each installed PIXERA version
+- [ ] **Use Scene Camera** is off for a new clip; moving the PIXERA camera changes the perspective, right way up
+- [ ] Turning **Use Scene Camera** on switches to the camera saved in the scene
+- [ ] **medusa** shows two rings of bubbles, also while the timeline is stopped
+- [ ] **Scene Path** set to a full path outside the DLL folder overrides the dropdown; clearing it returns to the dropdown
 - [ ] Selecting **pixera_visibility_test** renders a bright yellow cube, green sphere, and blue stage
 - [ ] Selecting bundled `default` stays empty (no auto cube)
 - [ ] Empty / transparent background composites over clips (no solid black clear)
 - [ ] **Position** / per-actor parameters move meshes in preview and output
 - [ ] **Reload Scene** picks up editor-saved changes without restarting PIXERA
 - [ ] Adapter LUID set correctly — output is not black
-- [ ] Adding a new `.genesis` / `.gns` under `scenes/` appears in **Show** after a frame (may require stream restart for new actor parameters)
+- [ ] Adding a new `.genesis` / `.gns` under `scenes/` appears in **Scene** within a second (may require stream restart for new actor parameters)
 
 ## Local RX.exe smoke test (optional)
 
@@ -74,6 +79,7 @@ Confirm log lines: `GENESIS loaded show`, `GENESIS target_node`, no load errors.
 | DLL won't load | Missing VC++ redistributable or wrong architecture (need x64) |
 | API version mismatch | Rebuild ExtGenesis from repo's vendored RenderBridge SDK 1.2 |
 | Black output | Wrong adapter LUID |
+| Scene not in dropdown | Compare the logged `v… from <folder>` with the DLL you installed; re-import if PIXERA uses another copy |
 | Scene not found | Ensure `scenes/` (and/or `assets/scenes/`) exists next to the DLL |
 | Parameters stale after new scene file | Restart stream — RenderBridge registers parameters at stream creation; new actors are added incrementally when possible |
 

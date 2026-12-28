@@ -13,6 +13,8 @@
 #define MyAppPublisher "SJC Visuals"
 #define MyAppURL "https://github.com/sjcvisuals/GENESIS"
 #define MyAppExeName "genesis_gltf_viewer.exe"
+; PIXERA keeps each version in its own build_* folder; the extension goes into every one found.
+#define MaxPixeraBuilds 16
 
 [Setup]
 AppId={{A7B3C4D5-E6F7-4890-ABCD-EF1234567890}
@@ -95,8 +97,12 @@ Name: "quicklaunchicon"; Description: "Create a Quick Launch shortcut"; GroupDes
 Source: "{#StagingDir}\Editor\*"; DestDir: "{app}\Editor"; Components: editor; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Player (playback + topology tools)
 Source: "{#StagingDir}\Player\*"; DestDir: "{app}\Player"; Components: player; Flags: ignoreversion recursesubdirs createallsubdirs
-; PIXERA extension (destination chosen on wizard page)
-Source: "{#StagingDir}\Pixera\*"; DestDir: "{code:GetPixeraExtDir}"; Components: pixera; Flags: ignoreversion recursesubdirs createallsubdirs
+; PIXERA extension: one entry per possible build folder (see FindPixeraBuilds)
+#define PixeraSlot 0
+#sub PixeraFilesEntry
+Source: "{#StagingDir}\Pixera\*"; DestDir: "{code:GetPixeraExtDir|{#PixeraSlot}}"; Components: pixera; Check: HasPixeraExtDir({#PixeraSlot}); Flags: ignoreversion recursesubdirs createallsubdirs
+#endsub
+#for {PixeraSlot = 0; PixeraSlot < MaxPixeraBuilds; PixeraSlot++} PixeraFilesEntry
 ; VC++ redistributable (extracted at install time, removed after)
 Source: "{#StagingDir}\redist\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: VCRedistNeedsInstall
 
@@ -114,7 +120,8 @@ Filename: "{app}\Editor\{#MyAppExeName}"; Description: "Open GENESIS now"; Flags
 [Code]
 var
   PixeraPage: TInputDirWizardPage;
-  PixeraExtDir: String;
+  PixeraExtDirs: TStringList;
+  PixeraExtDirsSource: String;
 
 function GetUninstallIcon(Param: String): String;
 begin
@@ -133,26 +140,140 @@ begin
   Result := not RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64', 'Version', Version);
 end;
 
-procedure InitializeWizard;
+function IsPixeraBuildName(Dir: String): Boolean;
+begin
+  Result := Pos('build_', Lowercase(ExtractFileName(RemoveBackslashUnlessRoot(Dir)))) = 1;
+end;
+
+{ Adds <Root>\build_*\data\rxExt\ExtGenesis for each PIXERA version under Root. }
+procedure AddPixeraBuildsUnder(Root: String; Found: TStringList);
 var
-  DefaultPixeraRoot: String;
+  FindRec: TFindRec;
+  Build: String;
+begin
+  if not FindFirst(AddBackslash(Root) + 'build_*', FindRec) then
+    Exit;
+  try
+    repeat
+      Build := AddBackslash(Root) + FindRec.Name;
+      if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0) and DirExists(Build + '\data') then
+        Found.Add(Build + '\data\rxExt\ExtGenesis');
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+{ Folder may be the PIXERA folder, its AV Stumpfl parent, one build_* folder, or a folder inside a build. }
+procedure FindPixeraBuilds(Folder: String; Found: TStringList);
+var
+  Dir, Parent: String;
+begin
+  Found.Clear;
+  Folder := RemoveBackslashUnlessRoot(Trim(Folder));
+  if Folder = '' then
+    Exit;
+
+  Dir := Folder;
+  while True do
+  begin
+    if IsPixeraBuildName(Dir) and DirExists(Dir + '\data') then
+    begin
+      Found.Add(Dir + '\data\rxExt\ExtGenesis');
+      Exit;
+    end;
+    Parent := RemoveBackslashUnlessRoot(ExtractFilePath(Dir));
+    if (Parent = '') or (CompareText(Parent, Dir) = 0) then
+      Break;
+    Dir := Parent;
+  end;
+
+  AddPixeraBuildsUnder(Folder, Found);
+  if Found.Count = 0 then
+    AddPixeraBuildsUnder(AddBackslash(Folder) + 'Pixera', Found);
+  { Relocated or custom layouts without build_* folders }
+  if (Found.Count = 0) and DirExists(AddBackslash(Folder) + 'data\rxExt') then
+    Found.Add(AddBackslash(Folder) + 'data\rxExt\ExtGenesis');
+end;
+
+{ Resolved from the page value on demand, so silent installs work the same way. }
+procedure UpdatePixeraExtDirs;
+var
+  I: Integer;
+begin
+  if PixeraExtDirs = nil then
+    PixeraExtDirs := TStringList.Create
+  else if PixeraExtDirsSource = PixeraPage.Values[0] then
+    Exit;
+  PixeraExtDirsSource := PixeraPage.Values[0];
+  FindPixeraBuilds(PixeraExtDirsSource, PixeraExtDirs);
+  for I := 0 to PixeraExtDirs.Count - 1 do
+    Log('PIXERA extension target: ' + PixeraExtDirs[I]);
+  if PixeraExtDirs.Count > {#MaxPixeraBuilds} then
+    Log('More than {#MaxPixeraBuilds} PIXERA builds found; the rest are skipped.');
+  if PixeraExtDirs.Count = 0 then
+  begin
+    Log('No PIXERA build_* folder found in "' + PixeraExtDirsSource + '"; using the GENESIS folder.');
+    PixeraExtDirs.Add(ExpandConstant('{app}\PixeraExtension'));
+  end;
+end;
+
+function HasPixeraBuilds(Folder: String): Boolean;
+var
+  Found: TStringList;
+begin
+  Found := TStringList.Create;
+  try
+    FindPixeraBuilds(Folder, Found);
+    Result := Found.Count > 0;
+  finally
+    Found.Free;
+  end;
+end;
+
+function DefaultPixeraFolder: String;
+var
+  Candidates: TStringList;
+  I: Integer;
+begin
+  Result := ExpandConstant('{param:PIXERADIR|}');
+  if Result <> '' then
+    Exit;
+  Candidates := TStringList.Create;
+  try
+    Candidates.Add(GetPreviousData('PixeraFolder', ''));
+    Candidates.Add(ExpandConstant('{commonpf64}\AV Stumpfl\Pixera'));
+    Candidates.Add(ExpandConstant('{commonpf32}\AV Stumpfl\Pixera'));
+    Candidates.Add(ExpandConstant('{sd}\PIXERA'));
+    for I := 0 to Candidates.Count - 1 do
+      if HasPixeraBuilds(Candidates[I]) then
+      begin
+        Result := Candidates[I];
+        Exit;
+      end;
+  finally
+    Candidates.Free;
+  end;
+  { The page rejects an empty path, which would abort a silent install without PIXERA. }
+  Result := ExpandConstant('{commonpf64}\AV Stumpfl\Pixera');
+end;
+
+procedure InitializeWizard;
 begin
   PixeraPage := CreateInputDirPage(wpSelectComponents,
     'PIXERA folder (optional)',
     'Only needed if you selected the PIXERA extension.',
-    'Choose the folder where PIXERA is installed. GENESIS will place its extension in the right subfolder automatically.' + #13#10 + #13#10 +
+    'Choose the folder where PIXERA is installed. GENESIS adds its extension to every PIXERA version it finds there (the build_... folders). To use only one version, choose that build_... folder.' + #13#10 + #13#10 +
     'If you are not using PIXERA, go Back and turn off the PIXERA extension component.',
-    False, 'New Folder');
-
-  DefaultPixeraRoot := '';
-  if DirExists(ExpandConstant('{pf}\AV Stumpfl\PIXERA')) then
-    DefaultPixeraRoot := ExpandConstant('{pf}\AV Stumpfl\PIXERA')
-  else if DirExists('C:\PIXERA') then
-    DefaultPixeraRoot := 'C:\PIXERA';
-
+    False, '');
   PixeraPage.Add('PIXERA installation folder:');
-  if DefaultPixeraRoot <> '' then
-    PixeraPage.Values[0] := DefaultPixeraRoot;
+  PixeraPage.Values[0] := DefaultPixeraFolder;
+end;
+
+procedure RegisterPreviousData(PreviousDataKey: Integer);
+begin
+  if WizardIsComponentSelected('pixera') then
+    SetPreviousData(PreviousDataKey, 'PixeraFolder', PixeraPage.Values[0]);
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -165,22 +286,41 @@ end;
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
-  if CurPageID = PixeraPage.ID then
+  if (CurPageID = PixeraPage.ID) and not WizardSilent and not HasPixeraBuilds(PixeraPage.Values[0]) then
   begin
-    if PixeraPage.Values[0] = '' then
-    begin
-      MsgBox('Please choose your PIXERA folder, or go Back and turn off the PIXERA extension.', mbError, MB_OK);
-      Result := False;
-    end
-    else
-      PixeraExtDir := AddBackslash(PixeraPage.Values[0]) + 'data\rxExt\ExtGenesis';
+    MsgBox('Setup could not find PIXERA in this folder. Choose the folder that contains your PIXERA version folders, for example:' + #13#10 + #13#10 +
+      'C:\Program Files\AV Stumpfl\Pixera' + #13#10 + #13#10 +
+      'You can also choose a single version folder such as build_26-1_R_44, or go Back and turn off the PIXERA extension.', mbError, MB_OK);
+    Result := False;
   end;
+end;
+
+function HasPixeraExtDir(Slot: Integer): Boolean;
+begin
+  UpdatePixeraExtDirs;
+  Result := Slot < PixeraExtDirs.Count;
 end;
 
 function GetPixeraExtDir(Param: String): String;
 begin
-  if PixeraExtDir <> '' then
-    Result := PixeraExtDir
-  else
-    Result := ExpandConstant('{app}\PixeraExtension');
+  Result := '';
+  if HasPixeraExtDir(StrToInt(Param)) then
+    Result := PixeraExtDirs[StrToInt(Param)];
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+var
+  I: Integer;
+begin
+  Result := MemoDirInfo + NewLine + NewLine + MemoComponentsInfo;
+  if WizardIsComponentSelected('pixera') then
+  begin
+    UpdatePixeraExtDirs;
+    Result := Result + NewLine + NewLine + 'PIXERA extension folder:';
+    for I := 0 to PixeraExtDirs.Count - 1 do
+      if I < {#MaxPixeraBuilds} then
+        Result := Result + NewLine + Space + PixeraExtDirs[I];
+  end;
+  if MemoTasksInfo <> '' then
+    Result := Result + NewLine + NewLine + MemoTasksInfo;
 end;

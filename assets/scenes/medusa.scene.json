@@ -61,15 +61,15 @@
         "world_space": true,
         "duration": 0.0,
         "start_delay": 0.0,
-        "rate": 5.0,
+        "rate": 26.0,
         "burst": 0,
         "max_particles": 180,
         "lifetime_min": 5.0,
         "lifetime_max": 7.5,
         "speed_min": 0.12,
         "speed_max": 0.22,
-        "size_min": 0.06,
-        "size_max": 0.085,
+        "size_min": 0.13,
+        "size_max": 0.2,
         "size_end_multiplier": 0.45,
         "color_start": [
           1.0,
@@ -200,15 +200,15 @@
         "world_space": true,
         "duration": 0.0,
         "start_delay": 0.0,
-        "rate": 5.0,
+        "rate": 20.0,
         "burst": 0,
         "max_particles": 140,
         "lifetime_min": 4.0,
         "lifetime_max": 6.0,
         "speed_min": 0.18,
         "speed_max": 0.32,
-        "size_min": 0.055,
-        "size_max": 0.08,
+        "size_min": 0.11,
+        "size_max": 0.17,
         "size_end_multiplier": 0.45,
         "color_start": [
           1.0,
@@ -369,15 +369,15 @@
       },
       "transform": {
         "position": [
-          8.5,
-          5.2,
-          9.8
+          4.6,
+          3.2,
+          5.6
         ],
         "rotation": [
-          -0.12,
-          0.35,
-          0.045,
-          0.925
+          -0.16135,
+          0.332113,
+          0.057773,
+          0.927539
         ],
         "scale": [
           1,

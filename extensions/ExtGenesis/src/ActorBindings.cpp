@@ -199,16 +199,24 @@ ParameterValue* ActorBindings::registerAxis3(Axis3Binding& axes,
 
 void ActorBindings::registerSceneParameters(Input& input,
                                             ParameterInt*& show_select,
+                                            ParameterString*& scene_path,
                                             ParameterBool*& use_scene_camera,
                                             ParameterBool*& reload_scene,
                                             ParameterVector3*& target_position) {
-    // Notch-like clip surface: scene picker (+ reload / camera). Actor/light dumps
+    // Notch-like clip surface: scene picker, manual path, camera, reload. Actor/light dumps
     // and Position expose-from-Genesis stay deferred — do not register them here.
     show_select = input.add_parameter<ParameterInt>("show_select", 0);
     show_select->set_property(PropertyNames::name, "Scene");
     applySceneGroupProperties(show_select);
 
-    use_scene_camera = input.add_parameter<ParameterBool>("use_scene_camera", false);
+    // RenderBridge has no file-picker parameter type or purpose, so this is a text field.
+    scene_path = input.add_parameter<ParameterString>("scene_path");
+    scene_path->set_property(PropertyNames::name, "Scene Path (overrides Scene)");
+    applySceneGroupProperties(scene_path);
+
+    // Named differently from the old "use_scene_camera": v0.1.12 switched that one on by itself
+    // and PIXERA projects may have stored it, which would keep ignoring the PIXERA camera.
+    use_scene_camera = input.add_parameter<ParameterBool>("scene_camera_override", false);
     use_scene_camera->set_property(PropertyNames::name, "Use Scene Camera");
     applySceneGroupProperties(use_scene_camera);
 

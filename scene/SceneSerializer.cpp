@@ -1,5 +1,6 @@
 #include "scene/SceneSerializer.hpp"
 
+#include "platform/Paths.hpp"
 #include "particles/FluidVolume.hpp"
 #include "scene/ScenePath.hpp"
 #include <algorithm>
@@ -896,12 +897,12 @@ json SceneSerializer::documentToJson(const SceneDocument& document) {
 SceneDocument SceneSerializer::load(const std::filesystem::path& path) {
     std::ifstream in(path);
     if (!in) {
-        throw std::runtime_error("Failed to open scene file: " + path.string());
+        throw std::runtime_error("Failed to open scene file: " + pathToUtf8(path));
     }
 
     const json root = json::parse(in);
     SceneDocument document = loadFromJson(root);
-    spdlog::info("Loaded scene document: {} (source={}, nodes={})", path.string(), document.source,
+    spdlog::info("Loaded scene document: {} (source={}, nodes={})", pathToUtf8(path), document.source,
                  document.nodes.size());
     return document;
 }

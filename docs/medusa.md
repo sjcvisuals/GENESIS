@@ -26,6 +26,8 @@ Scene
 
 `room_tracking` in the JSON (also editable in **View → Room Tracking**) enables people / TUIO / prefer-plane wall ray. Feet / Wall emitters appear under `Scene/Person Pool` when a person id is active (`max_persons = 10`). Idle / missing-from-alive slots park at origin (disabled).
 
+The two rings run on their own, with no tracking input. People emitters need OSC / TUIO and a playing timeline.
+
 ## Build the same setup from scratch
 
 1. Add dual ring emitters (or any ambient systems) under a Particle System.

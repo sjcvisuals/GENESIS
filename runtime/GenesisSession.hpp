@@ -80,6 +80,7 @@ private:
     ProductionClock production_clock_{};
     GenesisFrameTime current_frame_time_{};
     bool show_perf_on_output_ = false;
+    bool prewarm_pending_ = false;
     PerfFrameClock perf_clock_{};
     PerfDebugSnapshot perf_snap_{};
 };

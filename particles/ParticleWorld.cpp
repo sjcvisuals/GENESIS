@@ -15,6 +15,12 @@ namespace genesis {
 
 namespace {
 
+// Emits continuously from its first moment, so it has a steady state to start from.
+bool isAmbientEmitter(const ParticleEmitter& desc) {
+    return desc.looping && desc.mod_spawn_rate && desc.rate_per_second > 0.0f &&
+           desc.start_delay_seconds <= 0.0f && !optionalBurstArmed(desc);
+}
+
 constexpr std::uint32_t kChanLifetime = 1;
 constexpr std::uint32_t kChanSpeed = 2;
 constexpr std::uint32_t kChanSize = 3;
@@ -553,7 +559,7 @@ ParticleWorld::EmitterLiveStats ParticleWorld::emitterLiveStats(NodeId emitter_n
     return out;
 }
 
-void ParticleWorld::stepOnce(Scene& scene, float dt, bool update_particles) {
+void ParticleWorld::stepOnce(Scene& scene, float dt, bool update_particles, bool ambient_only) {
     syncEmitters(scene);
     stats_.emitters = static_cast<std::uint32_t>(emitters_.size());
 
@@ -572,6 +578,10 @@ void ParticleWorld::stepOnce(Scene& scene, float dt, bool update_particles) {
         }
         runtime.last_world_pos = world_pos;
         runtime.has_last_pos = true;
+
+        if (ambient_only && !isAmbientEmitter(desc)) {
+            continue;
+        }
 
         // Visible=off (incl. ancestors) stops spawn; Hidden-in-Game still emits in the editor.
         if (!desc.enabled || runtime.finished || !isNodeDrawnInView(scene, *node, false)) {
@@ -1002,6 +1012,28 @@ void ParticleWorld::updateTrailsAfterGpu(Scene& scene, float /*total_dt*/) {
                 p.trail_pos[p.trail_count - 1] = world_pos;
             }
         }
+    }
+}
+
+void ParticleWorld::prewarm(Scene& scene) {
+    reset();
+    pending_gpu_steps_ = 0;
+    syncEmitters(scene);
+
+    float seconds = 0.0f;
+    for (const Node& node : scene.nodes) {
+        if (node.particle_emitter.has_value() && isAmbientEmitter(*node.particle_emitter)) {
+            seconds = std::max(seconds, node.particle_emitter->lifetime_max);
+        }
+    }
+
+    // Coarse steps and a cap keep timeline scrubbing responsive. Always simulated on the CPU:
+    // the GPU path spawns a whole batch first, which would give every particle the same age.
+    constexpr float kStepSeconds = 1.0f / 30.0f;
+    constexpr float kMaxSeconds = 10.0f;
+    const int steps = static_cast<int>(std::ceil(std::min(seconds, kMaxSeconds) / kStepSeconds));
+    for (int i = 0; i < steps; ++i) {
+        stepOnce(scene, kStepSeconds, true, true);
     }
 }
 

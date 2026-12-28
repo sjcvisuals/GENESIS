@@ -33,7 +33,7 @@ GENESIS separates **core rendering** from **host shells**. Two products share th
 ## RenderBridge path (shipping)
 
 1. Build `ExtGenesis` (CMake target, Windows only for now).
-2. Deploy DLL to PIXERA `data/rxExt/ExtGenesis` or test with SDK `RX.exe` + `extensions/ExtGenesis/run.lua`.
+2. Deploy DLL to PIXERA `build_<version>/data/rxExt/ExtGenesis` or test with SDK `RX.exe` + `extensions/ExtGenesis/run.lua`.
 3. Extension publishes a **shared color texture** via the `sampler` output parameter.
 4. PIXERA binds **ViewMatrix**, **ProjectionMatrix**, and **TimelineTime** parameters each frame.
 5. `GenesisSession` renders the demo scene (or future loaded scenes) into the external target.

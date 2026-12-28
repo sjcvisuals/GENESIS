@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(GENESIS VERSION 0.1.12 LANGUAGES CXX) # WinSparkle ProductVersion / packaging
+project(GENESIS VERSION 0.1.13 LANGUAGES CXX) # WinSparkle ProductVersion / packaging
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -237,6 +237,7 @@ target_link_libraries(genesis_remover_core PUBLIC
 
 add_library(genesis_runtime STATIC
     runtime/GenesisSession.cpp
+    runtime/HostCamera.cpp
     runtime/GenesisFrameTime.cpp
     runtime/HostTimingAdapter.cpp
     runtime/PerfDebug.cpp
@@ -402,6 +403,14 @@ if(GENESIS_BUILD_EXAMPLES)
     add_executable(genesis_visibility_smoke examples/visibility_smoke/main.cpp)
     target_include_directories(genesis_visibility_smoke PRIVATE ${CMAKE_SOURCE_DIR})
     target_link_libraries(genesis_visibility_smoke PRIVATE genesis_engine_runtime)
+
+    # ExtGenesis Scene dropdown scan + manual Scene Path (no Vulkan device).
+    add_executable(genesis_scene_path_smoke examples/scene_path_smoke/main.cpp)
+    target_link_libraries(genesis_scene_path_smoke PRIVATE genesis_runtime)
+
+    # Host (Pixera) camera matrices -> GENESIS clip space (no Vulkan device).
+    add_executable(genesis_host_camera_smoke examples/host_camera_smoke/main.cpp)
+    target_link_libraries(genesis_host_camera_smoke PRIVATE genesis_runtime)
 
     # CPU ParticleWorld determinism + sprite batch smoke (links engine runtime).
     add_executable(genesis_particle_world_smoke examples/particle_smoke/world_main.cpp)

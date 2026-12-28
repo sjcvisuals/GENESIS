@@ -56,6 +56,10 @@ public:
     std::uint32_t emitBurstAtWorld(Scene& scene, NodeId emitter_node, const glm::vec3& world_position,
                                    std::uint32_t count);
 
+    // Reset, then run continuous looping emitters for one particle lifetime so they start
+    // populated. Bursts, delayed and one-shot emitters still start at their authored time.
+    void prewarm(Scene& scene);
+
     void rebuildToTime(Scene& scene, double production_time_seconds, float fixed_dt);
 
     ParticleSimStats stats() const { return stats_; }
@@ -143,7 +147,7 @@ private:
 
     void syncEmitters(Scene& scene);
     void cullOrphanParticles();
-    void stepOnce(Scene& scene, float dt, bool update_particles);
+    void stepOnce(Scene& scene, float dt, bool update_particles, bool ambient_only = false);
     void updateParticlesCpu(Scene& scene, float dt);
     void spawnFromEmitter(Scene& scene, EmitterRuntime& runtime, const ParticleEmitter& desc,
                           const Node& node, std::uint32_t count,

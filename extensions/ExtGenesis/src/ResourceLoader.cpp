@@ -33,7 +33,6 @@ std::optional<ResolvedSceneResource> resolveSceneResource(HostContext& host,
         return ResolvedSceneResource{fromRuntimeKind(resolved->kind), resolved->path};
     }
 
-    host.log_error(std::string("GENESIS scene resource not found: ") + std::string(resource));
     return std::nullopt;
 }
 
