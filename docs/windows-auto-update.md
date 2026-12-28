@@ -50,17 +50,13 @@ https://github.com/sjcvisuals/GENESIS/releases/download/v<version>/GenesisSetup-
 
 Override at runtime (no rebuild): env **`GENESIS_UPDATE_FEED`**.
 
-### Private repository blocker
+The feed and installer must download without a GitHub sign-in, because WinSparkle cannot log in. That works while the repository is public. If it is ever made private, mirror both files to a public HTTPS host. For local testing, run `.\scripts\serve-local-update-feed.ps1` and set `GENESIS_UPDATE_FEED=http://127.0.0.1:8765/appcast.xml`.
 
-`sjcvisuals/GENESIS` is **private**. Unauthenticated HTTPS to release assets returns **404**. WinSparkle has **no GitHub login**, so **Help → Check for Updates… cannot download the GitHub-hosted feed until** one of:
+## Releasing
 
-1. The repo (or a dedicated public updates repo) is **public**, or
-2. You mirror `appcast.xml` + `GenesisSetup-*.exe` to any **public HTTPS** host and point `GENESIS_UPDATE_APPCAST_URL` / `GENESIS_UPDATE_FEED` there, or
-3. For lab testing only: run `.\scripts\serve-local-update-feed.ps1` and set `GENESIS_UPDATE_FEED=http://127.0.0.1:8765/appcast.xml`.
+Raise the version in the root `CMakeLists.txt` and merge to `main`. The **Windows package** workflow builds Setup and, when that version has no GitHub Release yet, publishes it with `appcast.xml`. Installed copies then offer it under **Help → Check for Updates…**. Merges that keep the version do not publish.
 
-Signed-in browsers / `gh release download` still work for humans; that does **not** help WinSparkle.
-
-## Spencer steps (bump → package → Release → verify)
+## Manual release steps (bump → package → Release → verify)
 
 Do this on a Windows machine or via **Actions → Windows package** + the publish scripts.
 
@@ -119,7 +115,7 @@ Bake the **public** PEM into release builds via CMake/env **`GENESIS_UPDATE_DSA_
 5. **Help → Check for Updates…** → should offer the newer version → download → install → relaunch.
 6. **Help → About** should show the new version.
 
-0.1.2+ builds bake the GitHub `…/latest/download/appcast.xml` URL by default (still subject to the private-repo blocker).
+0.1.2+ builds bake the GitHub `…/latest/download/appcast.xml` URL by default.
 
 ## Signing: what works unsigned vs production trust
 

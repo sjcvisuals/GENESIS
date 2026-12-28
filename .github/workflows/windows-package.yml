@@ -1,6 +1,7 @@
 # Windows packaging + WinSparkle auto-update wiring.
 # Produces GenesisSetup-*.exe (primary), optional portable zip, and unsigned appcast.xml.
-# Does not publish a GitHub Release — run scripts/publish-github-update.ps1/.sh for that.
+# A push to main whose CMakeLists.txt version has no GitHub Release yet also publishes that
+# release, which is what Help → Check for Updates offers.
 # See docs/windows-auto-update.md / docs/install-windows.md.
 
 name: Windows package
@@ -131,3 +132,30 @@ jobs:
           name: appcast
           path: build/package/appcast.xml
           if-no-files-found: warn
+
+  publish:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publish-release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: GenesisSetup
+          path: build/package
+
+      - name: Publish release if this version has none
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -nE 's/.*project\(GENESIS VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -1)"
+          test -n "$version"
+          if gh release view "v$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$version is already released; bump the version to publish."
+            exit 0
+          fi
+          bash scripts/publish-github-update.sh --version "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
