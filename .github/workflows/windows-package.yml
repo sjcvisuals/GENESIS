@@ -21,6 +21,8 @@ on:
       - "scripts/publish-github-update.ps1"
       - "scripts/publish-github-update.sh"
       - "scripts/serve-local-update-feed.ps1"
+      - "scripts/test-update-check.ps1"
+      - "examples/update_check_smoke/**"
       - "docs/windows-auto-update.md"
       - "docs/install-windows.md"
       - ".github/workflows/windows-package.yml"
@@ -34,6 +36,8 @@ on:
       - "scripts/stage-installer.ps1"
       - "scripts/publish-appcast.ps1"
       - "scripts/publish-github-update.ps1"
+      - "scripts/test-update-check.ps1"
+      - "examples/update_check_smoke/**"
       - "docs/windows-auto-update.md"
       - "docs/install-windows.md"
       - ".github/workflows/windows-package.yml"
@@ -68,6 +72,7 @@ jobs:
             "genesis_multiview_player",
             "genesis_topology_validate",
             "genesis_determinism_harness",
+            "genesis_update_check_smoke",
             "ExtGenesis"
           )
           cmake --build build --config Release -j --target @targets
@@ -79,6 +84,12 @@ jobs:
             Select-Object -First 1
           if (-not $dll) { throw "WinSparkle.dll missing — auto-update packaging failed" }
           Write-Host "Found $($dll.FullName)"
+
+      - name: Update check smoke (in-app panel closes on every outcome)
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          .\scripts\test-update-check.ps1 -Exe build\Release\genesis_update_check_smoke.exe
 
       - name: Install Inno Setup
         shell: pwsh

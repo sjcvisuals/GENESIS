@@ -80,6 +80,7 @@ void AutoUpdate::init() {
             "WinSparkle: no DSA public key set — use a signed appcast for production "
             "(see docs/windows-auto-update.md)");
     }
+    registerCheckCallbacks();
     win_sparkle_init();
     initialized_ = true;
     spdlog::info("WinSparkle ready (feed={}, version={})", config_.appcast_url, GENESIS_VERSION_STRING);
@@ -103,11 +104,30 @@ void AutoUpdate::shutdown() {
     initialized_ = false;
 }
 
+void AutoUpdate::finishCheck(const char* outcome) {
+    if (checking_.exchange(false)) {
+        spdlog::info("Update check ended: {}", outcome);
+    }
+}
+
+void AutoUpdate::registerCheckCallbacks() {
+#if GENESIS_USE_WINSPARKLE
+    // WinSparkle holds an internal lock while calling these: never call back into it here.
+    win_sparkle_set_did_find_update_callback([] { instance().finishCheck("update found"); });
+    win_sparkle_set_did_not_find_update_callback([] { instance().finishCheck("up to date"); });
+    win_sparkle_set_error_callback([] { instance().finishCheck("error"); });
+    // Cancelling mid-check only raises "dismissed"; "cancelled" needs a found update.
+    win_sparkle_set_update_dismissed_callback([] { instance().finishCheck("dismissed"); });
+    win_sparkle_set_update_cancelled_callback([] { instance().finishCheck("cancelled"); });
+#endif
+}
+
 void AutoUpdate::checkWithUi() {
     if (!initialized_) {
         init();
     }
 #if GENESIS_USE_WINSPARKLE
+    checking_ = true;
     win_sparkle_check_update_with_ui();
 #else
     demo_open_ = true;
@@ -128,10 +148,30 @@ void AutoUpdate::checkInBackground() {
 #endif
 }
 
-void AutoUpdate::drawDemoUi(bool* open) {
+void AutoUpdate::drawUi(bool* open) {
     if (!open) {
         return;
     }
+#if GENESIS_USE_WINSPARKLE
+    if (!checking_) {
+        *open = false;
+    }
+    if (!*open) {
+        return;
+    }
+    ImGui::SetNextWindowPos(ImVec2(80.0f, 80.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(420.0f, 0.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Software Update", open, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted("GENESIS");
+        ImGui::TextDisabled("Version %s", GENESIS_VERSION_STRING);
+        ImGui::Separator();
+        ImGui::TextUnformatted("Checking for updates…");
+        ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(-1, 0), "");
+        ImGui::Separator();
+        ImGui::TextDisabled("Feed: %s", config_.appcast_url.c_str());
+    }
+    ImGui::End();
+#else
     // User closed via window X — clear demo state so we don't force-reopen.
     if (!*open) {
         if (demo_open_) {
@@ -222,10 +262,9 @@ void AutoUpdate::drawDemoUi(bool* open) {
 
     ImGui::Separator();
     ImGui::TextDisabled("Feed: %s", config_.appcast_url.c_str());
-#if !GENESIS_USE_WINSPARKLE
     ImGui::TextDisabled("Demo UI (WinSparkle runs on Windows builds).");
-#endif
     ImGui::End();
+#endif
 }
 
 } // namespace genesis
